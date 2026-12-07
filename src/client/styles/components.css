@@ -1,0 +1,468 @@
+/* Controls and small shared pieces. */
+
+/* --- Buttons ---------------------------------------------------------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.62rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    filter 140ms var(--ease),
+    transform 140ms var(--ease);
+}
+
+.button svg {
+  flex: none;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button--primary,
+.button--primary:hover {
+  background: var(--persona);
+  color: var(--on-accent);
+}
+
+.button--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.button--quiet,
+.button--quiet:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.button--quiet:hover:not(:disabled) {
+  background: rgb(255 236 217 / 0.07);
+}
+
+.button--danger,
+.button--danger:hover {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.button--large {
+  padding: 0.95rem 1.5rem;
+  font-size: 1.05rem;
+}
+
+.button--small {
+  padding: 0.42rem 0.85rem;
+  font-size: 0.86rem;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.6rem;
+}
+
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.icon-button:hover {
+  background: rgb(255 236 217 / 0.08);
+  color: var(--ink);
+}
+
+/* --- Fields ----------------------------------------------------------- */
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field__label {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+select,
+input[type='text'],
+input:not([type]) {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--bg-sunken);
+  color: var(--ink);
+}
+
+input::placeholder {
+  color: var(--ink-faint);
+}
+
+.switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.85rem;
+  align-items: start;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.75rem;
+  height: 1.6rem;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.switch__track {
+  position: relative;
+  width: 2.75rem;
+  height: 1.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+.switch__track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.2rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  transform: translateY(-50%);
+  transition:
+    transform 160ms var(--ease),
+    background-color 160ms var(--ease);
+}
+
+.switch input:checked + .switch__track {
+  border-color: transparent;
+  background: var(--persona);
+}
+
+.switch input:checked + .switch__track::after {
+  background: var(--on-accent);
+  transform: translate(1.15rem, -50%);
+}
+
+.switch input:focus-visible + .switch__track {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.switch__text {
+  display: grid;
+  gap: 0.15rem;
+  font-weight: 600;
+  line-height: 1.6rem;
+}
+
+.switch__text small {
+  color: var(--ink-faint);
+  font-size: 0.88rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.switch.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* --- Feedback --------------------------------------------------------- */
+
+.notice {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+}
+
+div.notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+div.notice p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+div.notice svg {
+  flex: none;
+}
+
+.notice--problem {
+  border-color: rgb(255 111 97 / 0.5);
+  background: rgb(255 111 97 / 0.1);
+  color: var(--ink);
+}
+
+.notice--problem svg {
+  color: var(--danger);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chip--live {
+  border-color: rgb(143 214 160 / 0.45);
+  color: var(--ok);
+}
+
+.chip--live .chip__dot {
+  animation: soft-pulse 1.8s ease-in-out infinite;
+}
+
+.chip--demo {
+  border-color: rgb(241 194 107 / 0.45);
+  color: var(--warn);
+}
+
+.loading-note {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 2rem 0;
+  color: var(--ink-soft);
+}
+
+.pulse-dots {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.pulse-dots i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--persona);
+  animation: soft-pulse 1.1s ease-in-out infinite;
+}
+
+.pulse-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.pulse-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.meter {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  height: 1.4rem;
+}
+
+.meter i {
+  width: 0.35rem;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--surface-2);
+  transition: background-color 80ms linear;
+}
+
+.meter i.is-lit {
+  background: var(--persona);
+}
+
+.empty {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  margin-top: 2.5rem;
+  padding: 3rem 1.5rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.empty .display {
+  color: var(--ink);
+}
+
+.check {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.check .field {
+  width: 100%;
+}
+
+.monogram {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid color-mix(in srgb, var(--persona) 55%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--backdrop-a), var(--backdrop-b));
+  color: var(--persona);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.monogram--small {
+  width: 1.7rem;
+  height: 1.7rem;
+  font-size: 0.85rem;
+}
+
+/* --- Transcript, set out like a script -------------------------------- */
+
+.script {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.script__line {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.script__who {
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.script__line--assistant .script__who {
+  color: var(--persona);
+}
+
+.script__text {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.script__line--user .script__text {
+  color: var(--ink-soft);
+}
+
+.script__line.is-pending .script__text::after {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 1em;
+  margin-left: 0.2em;
+  border-radius: 1px;
+  background: var(--persona);
+  vertical-align: text-bottom;
+  animation: soft-pulse 1s steps(2, start) infinite;
+}
+
+.script__cut {
+  color: var(--ink-faint);
+  font-size: 0.88em;
+  font-style: italic;
+}
+
+.script--page {
+  gap: 1.6rem;
+  margin-top: 2.2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.script--page .script__text {
+  font-size: 1.08rem;
+}
+
+@media (min-width: 36rem) {
+  .script--page .script__line {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .script--page .script__who {
+    padding-top: 0.45rem;
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+}

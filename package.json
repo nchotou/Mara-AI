@@ -1,0 +1,38 @@
+{
+  "name": "tandem",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Face-to-face conversations with real-time AI personas, in the browser.",
+  "engines": {
+    "node": ">=24.3"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env src/server/index.ts",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env src/server/index.ts --production",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

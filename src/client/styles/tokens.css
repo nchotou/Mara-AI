@@ -1,0 +1,46 @@
+/* Design tokens. Every colour, face and radius on the site comes from here. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: a warm near-black, like a room with one lamp on. */
+  --bg: #14100e;
+  --bg-sunken: #0e0b09;
+  --surface: #1e1815;
+  --surface-2: #2a221e;
+  --line: rgb(255 236 217 / 0.11);
+  --line-strong: rgb(255 236 217 / 0.24);
+
+  /* Text */
+  --ink: #f6ede3;
+  --ink-soft: #cfc2b5;
+  --ink-faint: #a09387;
+
+  /* Accents. --persona and the backdrop pair are re-set per persona in markup. */
+  --coral: #ff9b7a;
+  --teal: #6fd3c1;
+  --persona: var(--coral);
+  --on-accent: #23120c;
+  --backdrop-a: #3b2a2a;
+  --backdrop-b: #17120f;
+
+  /* Meaning */
+  --ok: #8fd6a0;
+  --warn: #f1c26b;
+  --danger: #ff6f61;
+  --on-danger: #2a0c09;
+  --focus: #ffe0b8;
+
+  /* Type: system faces only, so nothing is fetched from another origin. */
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+
+  /* Shape and rhythm */
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  --radius-s: 0.6rem;
+  --radius-m: 0.9rem;
+  --radius-l: 1.4rem;
+  --radius-pill: 999px;
+  --shadow-raised: 0 18px 50px rgb(0 0 0 / 0.45);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

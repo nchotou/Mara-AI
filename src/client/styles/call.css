@@ -1,0 +1,605 @@
+/* The live call: a full-screen stage with the persona in the middle. */
+
+.call {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 18%, var(--backdrop-a), var(--backdrop-b) 72%);
+  color: var(--ink);
+}
+
+.call--with-panel {
+  grid-template-columns: minmax(0, 1fr) 23.5rem;
+}
+
+.call--waiting {
+  place-items: center;
+  padding: 2rem;
+  overflow: auto;
+}
+
+.call__main {
+  position: relative;
+  display: grid;
+  /* Stated, so a wide row (the control dock on a phone) cannot stretch the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* --- Top bar ---------------------------------------------------------- */
+
+.call__top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 1.25rem 0.5rem;
+}
+
+.call__brand {
+  display: inline-flex;
+  justify-self: start;
+  opacity: 0.85;
+}
+
+.nameplate {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.nameplate h1 {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.ai-tag {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.3rem;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.phase {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-width: 6.4rem;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.phase__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.phase--listening .phase__dot {
+  background: var(--ok);
+  animation: soft-pulse 1.8s ease-in-out infinite;
+}
+
+.phase--thinking .phase__dot {
+  background: var(--warn);
+  animation: soft-pulse 0.8s ease-in-out infinite;
+}
+
+.phase--speaking .phase__dot {
+  background: var(--persona);
+}
+
+.call__clock {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-self: end;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Notices: a row of their own, so they never cover the persona's face --- */
+
+.call-notices {
+  display: grid;
+  gap: 0.5rem;
+  justify-self: center;
+  width: min(35rem, 100% - 2rem);
+  /* Several long notices on a small phone scroll here, so they cannot squeeze the face off the screen. */
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.call-notices:not(:empty) {
+  margin-block: 0.25rem 0.5rem;
+}
+
+.toast {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: rgb(30 24 21 / 0.94);
+  box-shadow: var(--shadow-raised);
+  font-size: 0.92rem;
+  animation: toast-in 220ms var(--ease);
+}
+
+.toast svg {
+  flex: none;
+}
+
+.toast p {
+  flex: 1;
+  margin: 0;
+}
+
+.toast--info svg {
+  color: var(--persona);
+}
+
+.toast--problem {
+  border-color: rgb(255 111 97 / 0.55);
+}
+
+.toast--problem svg {
+  color: var(--danger);
+}
+
+.toast__action {
+  flex: none;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toast__action:hover {
+  background: rgb(255 236 217 / 0.08);
+}
+
+/* --- Stage ------------------------------------------------------------ */
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0.5rem 1rem;
+}
+
+.portrait,
+.gate__portrait {
+  overflow: hidden;
+  aspect-ratio: 5 / 6;
+  border-radius: 1.75rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--backdrop-a) 80%, var(--persona) 8%), var(--backdrop-b));
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    var(--shadow-raised);
+}
+
+.portrait {
+  flex: 0 1 auto;
+  height: min(56vh, 34rem);
+  min-height: 0;
+  max-width: 100%;
+  transition: box-shadow 420ms var(--ease);
+}
+
+.portrait svg,
+.gate__portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.portrait--listening {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ok) 55%, transparent),
+    var(--shadow-raised);
+}
+
+.portrait--thinking {
+  animation: ring-breathe 1.7s ease-in-out infinite;
+}
+
+.portrait--speaking {
+  box-shadow:
+    0 0 0 2px var(--persona),
+    0 0 5.5rem color-mix(in srgb, var(--persona) 30%, transparent),
+    var(--shadow-raised);
+}
+
+.captions {
+  flex: none;
+  max-width: 46rem;
+  min-height: 2.9em;
+  margin: 0;
+  padding-inline: 0.5rem;
+  font-size: clamp(1.05rem, 1.7vw, 1.3rem);
+  line-height: 1.45;
+  text-align: center;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.6);
+  text-wrap: balance;
+}
+
+.captions__who {
+  margin-right: 0.6rem;
+  color: var(--persona);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
+}
+
+.captions--you {
+  color: var(--ink-soft);
+}
+
+.captions--you .captions__who {
+  color: var(--ink-faint);
+}
+
+.selfview {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0.75rem;
+  width: clamp(7rem, 16vw, 12.5rem);
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: #000;
+  box-shadow: var(--shadow-raised);
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+/* --- Controls --------------------------------------------------------- */
+
+.dock {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-self: center;
+  width: fit-content;
+  max-width: calc(100% - 1.5rem);
+  margin: 0.5rem 0 1.25rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgb(20 16 14 / 0.72);
+  backdrop-filter: blur(14px);
+}
+
+.dock__button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: rgb(255 236 217 / 0.13);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.dock__button:hover {
+  background: rgb(255 236 217 / 0.22);
+}
+
+.dock__button--off {
+  border-color: var(--line-strong);
+  background: none;
+  color: var(--ink-faint);
+}
+
+.dock__mic {
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--level, 0) * 0.6rem) rgb(143 214 160 / 0.3);
+  transition: box-shadow 90ms linear;
+}
+
+.dock__mic .dock__button--off {
+  border-color: transparent;
+  background: rgb(255 111 97 / 0.2);
+  color: #ffb9b1;
+}
+
+.dock__button--danger {
+  width: 4.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.dock__button--danger:hover {
+  background: #ff8779;
+}
+
+.dock__interrupt {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  height: 3.25rem;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dock__interrupt:hover {
+  background: #fff;
+}
+
+/* Nothing to stop right now. Still focusable, so focus has somewhere to stay when a reply ends. */
+.dock__interrupt[aria-disabled='true'] {
+  background: rgb(255 236 217 / 0.1);
+  color: var(--ink-faint);
+  cursor: default;
+}
+
+.dock__gap {
+  width: 1px;
+  height: 1.75rem;
+  margin-inline: 0.2rem;
+  background: var(--line-strong);
+}
+
+/* --- Transcript panel ------------------------------------------------- */
+
+.panel {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: rgb(14 11 9 / 0.88);
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 0.8rem 0.4rem 1.25rem;
+}
+
+.panel__head h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.panel__brain {
+  padding: 0 1.25rem 0.8rem;
+}
+
+.panel__scroll {
+  min-height: 0;
+  padding: 0.5rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+
+.panel__scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 1rem;
+  border-radius: var(--radius-pill);
+}
+
+.composer__send {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--persona);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+.composer__send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* --- Rejoin gate ------------------------------------------------------ */
+
+.gate {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  max-width: 30rem;
+  text-align: center;
+}
+
+.gate p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.gate__portrait {
+  width: 11rem;
+}
+
+.gate__actions {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  margin-top: 0.5rem;
+}
+
+/* --- Narrow and short screens ---------------------------------------- */
+
+@media (max-width: 54rem) {
+  .call--with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 5;
+    width: min(24rem, 100%);
+    background: var(--bg-sunken);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+@media (max-width: 36rem) {
+  .call__top {
+    grid-template-columns: 1fr auto;
+  }
+
+  .call__brand {
+    display: none;
+  }
+
+  /* The action drops under the message instead of squeezing it into a thin column. */
+  .toast {
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.88rem;
+  }
+
+  .toast p {
+    flex: 1 1 12rem;
+  }
+
+  .dock {
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .dock__button,
+  .dock__interrupt {
+    width: 2.85rem;
+    height: 2.85rem;
+  }
+
+  /* No room for the word on a phone: the square stop icon stands alone, and the button keeps its name. */
+  .dock__interrupt {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .dock__interrupt-label {
+    display: none;
+  }
+
+  .dock__button--danger {
+    width: 3.5rem;
+  }
+
+  .dock__gap {
+    display: none;
+  }
+
+  .selfview {
+    right: 0.75rem;
+    bottom: auto;
+    top: 0.25rem;
+  }
+}
+
+/* The narrowest phones: six controls still have to fit side by side. */
+@media (max-width: 22.5rem) {
+  .dock {
+    gap: 0.25rem;
+    max-width: calc(100% - 1rem);
+    padding: 0.4rem;
+  }
+
+  .dock__button,
+  .dock__interrupt {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .dock__button--danger {
+    width: 2.85rem;
+  }
+}
+
+@media (max-height: 34rem) {
+  .portrait {
+    height: 46vh;
+  }
+
+  .captions {
+    min-height: 1.5em;
+  }
+}
+
+@keyframes ring-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px var(--line-strong),
+      var(--shadow-raised);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--warn) 60%, transparent),
+      0 0 3.5rem color-mix(in srgb, var(--warn) 16%, transparent),
+      var(--shadow-raised);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

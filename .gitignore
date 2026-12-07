@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# The SQLite database: transcripts and the cookie values that own them
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# Secrets. Only the example file is kept.
+.env
+.env.*
+!.env.example
+
+# Local tool settings
+.claude/settings.local.json
+
+*.log
