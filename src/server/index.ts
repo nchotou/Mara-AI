@@ -6,14 +6,29 @@ import { getRequestListener } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
+import { createAgentRepo } from './agentsRepo.ts';
 import { createApp } from './app.ts';
+import { createAuthRepo } from './auth/authRepo.ts';
+import { createAvatarSidecarClient } from './avatars/sidecarClient.ts';
+import { createAvatarRepo } from './avatarsRepo.ts';
+import { createBillingRepo } from './billing/billingRepo.ts';
 import { createClaudeBrain } from './brain/claude.ts';
 import { createBrain } from './brain/index.ts';
+import { createChatBrain } from './brain/openaiCompatible.ts';
+import { createChannelGateway } from './channels/channelGateway.ts';
+import { createChannelRepo } from './channels/channelsRepo.ts';
 import { loadConfig } from './config.ts';
 import type { ServerConfig } from './config.ts';
 import { openDatabase } from './db.ts';
 import { createLogger, describeError } from './logger.ts';
+import { createMemoryRepo } from './memoryRepo.ts';
+import { createOrchestrator } from './orchestrator/orchestrator.ts';
+import { createPacksRepo } from './packs/packsRepo.ts';
 import { createConversationRepo } from './repo.ts';
+import { createSkillRepo } from './skillsRepo.ts';
+import { createToolSystem } from './tools/executor.ts';
+import { createVoiceEngine } from './voice/voiceEngine.ts';
+import { createVoiceRepo } from './voice/voiceRepo.ts';
 
 /** Process entry point: wires storage, the brain, the API, and the pages onto one port. */
 
@@ -86,14 +101,57 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env, process.argv.slice(2));
   const db = openDatabase(config.dbPath);
   const repo = createConversationRepo(db);
+  const agents = createAgentRepo(db);
+  const memories = createMemoryRepo(db);
+  const skills = createSkillRepo(db);
+  const auth = createAuthRepo(db);
+  const billing = createBillingRepo(db);
+  const tools = createToolSystem({ db, memories, billing });
+  const avatars = createAvatarRepo(db);
+  const avatarSidecar = createAvatarSidecarClient(process.env.TANDEM_AVATAR_SIDECAR_URL);
+  const voiceProfiles = createVoiceRepo(db);
+  const voiceEngine = createVoiceEngine({
+    voiceboxUrl: process.env.TANDEM_VOICEBOX_URL,
+    personaplexUrl: process.env.TANDEM_PERSONAPLEX_URL,
+    openaiApiKey: process.env.OPENAI_API_KEY,
+  });
+  const channels = createChannelRepo(db);
+  const packs = createPacksRepo(db);
   const brain = createBrain({
     mode: config.brainMode,
-    model: config.model,
+    settings: { model: config.model, vision: config.vision, reasoningEffort: config.reasoningEffort },
     env: process.env,
     logger,
-    createClaude: (model) => createClaudeBrain({ model, logger }),
+    // The development server only listens on this machine; a production build may face strangers.
+    revealProblems: !config.production,
+    createClaude: ({ model, sees }) => createClaudeBrain({ model, sees, logger }),
+    createChat: (endpoint) => createChatBrain({ endpoint, logger }),
   });
-  const app = createApp({ repo, brain, logger, sessionMinutes: config.sessionMinutes, turnsPerHour: config.turnsPerHour });
+  const channelGateway = createChannelGateway({ repo, agents, memories, skills, tools, channels, brain, logger });
+  const orchestrator = createOrchestrator({ packs, agents, skills, tools, billing, brain, logger });
+  const app = createApp({
+    repo,
+    agents,
+    memories,
+    skills,
+    tools,
+    avatars,
+    avatarSidecar,
+    voiceProfiles,
+    voiceEngine,
+    channels,
+    channelGateway,
+    packs,
+    orchestrator,
+    auth,
+    billing,
+    stripeSecretKey: process.env.STRIPE_SECRET_KEY,
+    stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+    brain,
+    logger,
+    sessionMinutes: config.sessionMinutes,
+    turnsPerHour: config.turnsPerHour,
+  });
   const api = getRequestListener(app.fetch);
 
   let pagesListener: RequestListener = (_request, response) => {

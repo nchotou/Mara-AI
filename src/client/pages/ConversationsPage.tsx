@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { getPersona } from '../../shared/personas.ts';
-import type { Conversation } from '../../shared/types.ts';
+import { builtInAgents, resolvePersonaOrFallback } from '../../shared/personas.ts';
+import type { AgentProfile, Conversation } from '../../shared/types.ts';
 import { EmptyState, ErrorNote, LoadingNote } from '../components/bits.tsx';
 import { personaStyle } from '../components/personaStyle.ts';
 import { useLoad } from '../hooks/useLoad.ts';
@@ -11,11 +11,12 @@ import { paths } from '../lib/routes.ts';
 
 interface ConversationRowProps {
   conversation: Conversation;
+  agents: readonly AgentProfile[];
   now: number;
 }
 
-function ConversationRow({ conversation, now }: ConversationRowProps) {
-  const persona = getPersona(conversation.personaId);
+function ConversationRow({ conversation, agents, now }: ConversationRowProps) {
+  const persona = resolvePersonaOrFallback(conversation.personaId, agents);
   const live = conversation.status === 'live';
   return (
     <li className="history__row" style={personaStyle(persona)}>
@@ -45,6 +46,8 @@ function ConversationRow({ conversation, now }: ConversationRowProps) {
 export function ConversationsPage() {
   useTitle('Conversations');
   const { state, reload } = useLoad(() => api.listConversations(), 'conversations');
+  const agentsLoad = useLoad(() => api.listAgents(), 'agents');
+  const agents = agentsLoad.state.status === 'ready' ? agentsLoad.state.data : builtInAgents();
 
   return (
     <div className="page--narrow">
@@ -60,7 +63,7 @@ export function ConversationsPage() {
       {state.status === 'ready' && state.data.length > 0 && (
         <ul className="history">
           {state.data.map((conversation) => (
-            <ConversationRow key={conversation.id} conversation={conversation} now={Date.now()} />
+            <ConversationRow key={conversation.id} conversation={conversation} agents={agents} now={Date.now()} />
           ))}
         </ul>
       )}

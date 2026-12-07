@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { BrainStatus } from '../../shared/types.ts';
+import { brainChipText, isLiveBrain } from '../lib/brain.ts';
 import { errorCopy } from '../lib/format.ts';
 import { Icon } from './Icon.tsx';
 
@@ -48,11 +49,11 @@ interface BrainChipProps {
 
 /** Says which brain is answering, so nobody mistakes demo mode for the real thing. */
 export function BrainChip({ brain }: BrainChipProps) {
-  const live = brain.provider === 'claude';
+  const live = isLiveBrain(brain);
   return (
     <span className={`chip ${live ? 'chip--live' : 'chip--demo'}`} title={brain.note}>
       <span className="chip__dot" aria-hidden="true" />
-      {live ? `Claude · ${brain.model ?? 'model'}` : 'Demo mode · scripted replies'}
+      {brainChipText(brain)}
     </span>
   );
 }

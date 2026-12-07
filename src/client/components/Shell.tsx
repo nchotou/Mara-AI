@@ -17,6 +17,11 @@ export function Logo({ size = 28 }: LogoProps) {
 
 const NAV_LINKS = [
   { to: paths.home, label: 'Talk', end: true },
+  { to: paths.agents, label: 'Agents & Avatars', end: false },
+  { to: paths.packs, label: 'Departments', end: false },
+  { to: paths.channels, label: 'Channels & Voice', end: false },
+  { to: paths.billing, label: 'Workspace & Billing', end: false },
+  { to: paths.wizard, label: 'Guided Setup', end: false },
   { to: paths.conversations, label: 'Conversations', end: false },
   { to: paths.settings, label: 'Settings', end: false },
 ] as const;

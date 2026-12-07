@@ -1,10 +1,12 @@
-import { getPersona, isPersonaId, PERSONAS } from '../../shared/personas.ts';
+import { DEFAULT_PERSONA_ID, getPersona, isPersonaId, PERSONAS } from '../../shared/personas.ts';
 import type { BrainStatus } from '../../shared/types.ts';
 import { BrainChip, ErrorNote, LoadingNote, Switch } from '../components/bits.tsx';
 import { useLoad } from '../hooks/useLoad.ts';
 import { usePrefs } from '../hooks/usePrefs.ts';
 import { useTitle } from '../hooks/useTitle.ts';
+import { isLiveBrain, privacyNotes } from '../lib/brain.ts';
 import { api } from '../lib/client.ts';
+import { BrainHowTo } from './settings/BrainHowTo.tsx';
 import { Diagnostics } from './settings/Diagnostics.tsx';
 
 interface BrainSectionProps {
@@ -16,22 +18,7 @@ function BrainSection({ brain }: BrainSectionProps) {
     <>
       <BrainChip brain={brain} />
       <p>{brain.note}</p>
-      {brain.provider === 'scripted' && (
-        <div className="howto">
-          <p>To have real conversations, give the Tandem server access to Claude, then restart it:</p>
-          <ol>
-            <li>
-              Sign in from a terminal with <code>ant auth login</code>, or
-            </li>
-            <li>
-              put <code>ANTHROPIC_API_KEY=…</code> in a <code>.env</code> file next to <code>package.json</code>.
-            </li>
-          </ol>
-          <p>
-            The model is set with <code>TANDEM_MODEL</code>.
-          </p>
-        </div>
-      )}
+      <BrainHowTo collapsed={isLiveBrain(brain)} />
     </>
   );
 }
@@ -40,7 +27,8 @@ export function SettingsPage() {
   useTitle('Settings');
   const [prefs, updatePrefs] = usePrefs();
   const { state, reload } = useLoad(() => api.status(), 'status');
-  const persona = getPersona(prefs.personaId);
+  const persona = isPersonaId(prefs.personaId) ? getPersona(prefs.personaId) : getPersona(DEFAULT_PERSONA_ID);
+  const [framesNote, wordsNote] = privacyNotes(state.status === 'ready' ? state.data.brain : null);
 
   return (
     <div className="page--narrow settings">
@@ -100,8 +88,8 @@ export function SettingsPage() {
           <li>Transcripts are stored in a database file on the machine running the Tandem server. Deleting a conversation removes it from that file.</li>
           <li>There are no accounts. A cookie in this browser marks the conversations as yours, so clearing cookies gives up access to them.</li>
           <li>Audio never leaves your browser as audio. Speech is turned into text by your browser’s own speech service, which may be run by its vendor.</li>
-          <li>Camera frames are sent only while the camera is on and a Claude model is connected. They are passed to the model and not stored.</li>
-          <li>With a Claude model connected, what you say (and any camera frame) is sent to Anthropic’s API to produce the reply.</li>
+          <li>{framesNote}</li>
+          <li>{wordsNote}</li>
         </ul>
       </section>
     </div>

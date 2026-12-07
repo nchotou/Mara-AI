@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { getPersona, PERSONAS } from '../../shared/personas.ts';
+import { Link, useNavigate } from 'react-router';
+import { agentToPersona, builtInAgents, PERSONAS } from '../../shared/personas.ts';
 import type { Persona } from '../../shared/personas.ts';
-import { AvatarFace } from '../components/AvatarFace.tsx';
+import type { AgentProfile } from '../../shared/types.ts';
+import { AvatarRenderer } from '../components/AvatarRenderer.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { InterfaceSwitcher } from '../components/InterfaceSwitcher.tsx';
 import { personaStyle } from '../components/personaStyle.ts';
 import { useLoad } from '../hooks/useLoad.ts';
 import { useMedia } from '../hooks/useMedia.ts';
@@ -15,17 +17,18 @@ import { paths } from '../lib/routes.ts';
 import { GreenRoom } from './home/GreenRoom.tsx';
 
 interface PersonaCardProps {
+  agent: AgentProfile;
   persona: Persona;
   selected: boolean;
   onSelect: () => void;
 }
 
-function PersonaCard({ persona, selected, onSelect }: PersonaCardProps) {
+function PersonaCard({ agent, persona, selected, onSelect }: PersonaCardProps) {
   return (
     <label className="persona-card" style={personaStyle(persona)}>
       <input className="visually-hidden" type="radio" name="persona" checked={selected} onChange={onSelect} />
       <span className="persona-card__portrait">
-        <AvatarFace persona={persona} mood={selected ? 'listening' : 'idle'} />
+        <AvatarRenderer agent={agent} persona={persona} mood={selected ? 'listening' : 'idle'} />
       </span>
       <span className="persona-card__body">
         <span className="persona-card__name">
@@ -49,10 +52,13 @@ export function HomePage() {
   const navigate = useNavigate();
   const [prefs, updatePrefs] = usePrefs();
   const status = useLoad(() => api.status(), 'status');
+  const agentsLoad = useLoad(() => api.listAgents(), 'agents');
   const [checking, setChecking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  const persona = getPersona(prefs.personaId);
+  const agents: readonly AgentProfile[] = agentsLoad.state.status === 'ready' ? agentsLoad.state.data : builtInAgents();
+  const selectedAgent = agents.find((a) => a.id === prefs.personaId) ?? agents[0]!;
+  const persona: Persona = selectedAgent ? agentToPersona(selectedAgent) : PERSONAS[0]!;
   const onPage = useRef(true);
   useEffect(() => {
     onPage.current = true;
@@ -95,12 +101,27 @@ export function HomePage() {
 
       <div className="home-grid">
         <section aria-labelledby="choose-title">
-          <h2 id="choose-title" className="section-title">
-            Who would you like to talk to?
-          </h2>
+          <div className="home-section-head">
+            <h2 id="choose-title" className="section-title">
+              Who would you like to talk to?
+            </h2>
+            <Link className="link-inline" to={paths.agents}>
+              + Create custom agent
+            </Link>
+          </div>
+          <div className="home-mode-row">
+            <span className="home-mode-label">Interface mode:</span>
+            <InterfaceSwitcher mode={prefs.interfaceMode} onChange={(interfaceMode) => updatePrefs({ interfaceMode })} compact />
+          </div>
           <div className="persona-grid" role="radiogroup" aria-labelledby="choose-title">
-            {PERSONAS.map((candidate) => (
-              <PersonaCard key={candidate.id} persona={candidate} selected={candidate.id === persona.id} onSelect={() => updatePrefs({ personaId: candidate.id })} />
+            {agents.map((candidate) => (
+              <PersonaCard
+                key={candidate.id}
+                agent={candidate}
+                persona={agentToPersona(candidate)}
+                selected={candidate.id === persona.id}
+                onSelect={() => updatePrefs({ personaId: candidate.id })}
+              />
             ))}
           </div>
         </section>

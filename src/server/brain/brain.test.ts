@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { getPersona } from '../../shared/personas.ts';
 import { silentLogger } from '../logger.ts';
-import { createBrain, hasClaudeCredentials, SETUP_HINT, withFallback } from './index.ts';
-import { buildMessages, buildSystemPrompt, INTERRUPTED_MARK, JOIN_NOTE, supportsServerFallback } from './prompt.ts';
+import type { Logger } from '../logger.ts';
+import { CLAUDE_SETUP_HINT, createBrain, hasClaudeCredentials, withFallback } from './index.ts';
+import type { ClaudeChoice } from './index.ts';
+import { buildChatMessages, buildMessages, buildSystemPrompt, INTERRUPTED_MARK, JOIN_NOTE, supportsServerFallback } from './prompt.ts';
+import type { ChatEndpoint } from './providers.ts';
 import { createScriptedBrain, DEMO_NOTE, mirrorPhrase, scriptedReply } from './scripted.ts';
 import { BrainBusyError, BrainUnavailableError } from './types.ts';
 import type { Brain, BrainTurn, HistoryTurn } from './types.ts';
@@ -22,7 +25,10 @@ async function collect(stream: AsyncIterable<string>): Promise<string> {
 }
 
 function brainThat(run: (turn: BrainTurn) => AsyncIterable<string>, model: string = 'primary'): Brain {
-  return { status: () => ({ provider: 'claude', model, note: 'primary' }), reply: run };
+  return {
+    status: () => ({ provider: 'claude', label: 'Claude', model, sees: true, destination: 'Anthropic’s API', note: 'primary' }),
+    reply: run,
+  };
 }
 
 describe('system prompt', () => {
@@ -83,6 +89,33 @@ describe('buildMessages', () => {
       ],
     });
     expect(typeof messages[1]?.content).toBe('string');
+  });
+
+  test('lays the same turns out for an OpenAI-style chat service, system prompt first', () => {
+    const history: HistoryTurn[] = [greeting, { role: 'user', text: 'Hi', interrupted: false }, { role: 'assistant', text: 'So I', interrupted: true }];
+
+    const messages = buildChatMessages(mara, history, 'Wait');
+
+    expect(messages).toEqual([
+      { role: 'system', content: buildSystemPrompt(mara) },
+      { role: 'user', content: JOIN_NOTE },
+      { role: 'assistant', content: mara.greeting },
+      { role: 'user', content: 'Hi' },
+      { role: 'assistant', content: `So I${INTERRUPTED_MARK}` },
+      { role: 'user', content: 'Wait' },
+    ]);
+  });
+
+  test('attaches the camera frame to the latest chat turn as a data address', () => {
+    const messages = buildChatMessages(mara, [greeting], 'What am I holding?', { mediaType: 'image/jpeg', data: 'QUJD' });
+
+    expect(messages.at(-1)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'What am I holding?' },
+        { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,QUJD' } },
+      ],
+    });
   });
 
   test('knows which models can use a server-side fallback', () => {
@@ -153,7 +186,7 @@ describe('scripted replies', () => {
     const spoken = await collect(brain.reply(turn));
 
     expect(spoken).toBe(scriptedReply(turn));
-    expect(brain.status()).toMatchObject({ provider: 'scripted', model: null });
+    expect(brain.status()).toMatchObject({ provider: 'scripted', label: 'Demo', model: null, sees: false, destination: null });
   });
 
   test('pauses between words and stops as soon as the call is aborted', async () => {
@@ -196,7 +229,7 @@ describe('credential detection', () => {
     const seen: string[] = [];
     const found = hasClaudeCredentials({ APPDATA: 'C:\\Roaming' }, (path) => {
       seen.push(path);
-      return path.includes('Roaming');
+      return path.includes('C:\\Roaming\\anthropic');
     });
 
     expect(found).toBe(true);
@@ -216,7 +249,7 @@ describe('withFallback', () => {
       yield 'From ';
       yield 'Claude';
     });
-    const brain = withFallback(primary, fallback, silentLogger);
+    const brain = withFallback(primary, fallback, { logger: silentLogger, revealProblems: true });
 
     expect(await collect(brain.reply(turnFor('hi')))).toBe('From Claude');
     expect(brain.status().provider).toBe('claude');
@@ -228,7 +261,7 @@ describe('withFallback', () => {
       calls += 1;
       throw new BrainUnavailableError('Claude rejected the configured credentials.');
     });
-    const brain = withFallback(primary, fallback, silentLogger);
+    const brain = withFallback(primary, fallback, { logger: silentLogger, revealProblems: true });
 
     const first = await collect(brain.reply(turnFor('who are you')));
     const second = await collect(brain.reply(turnFor('who are you')));
@@ -238,7 +271,7 @@ describe('withFallback', () => {
     expect(calls).toBe(1);
     expect(brain.status()).toMatchObject({ provider: 'scripted' });
     expect(brain.status().note).toContain('Claude rejected the configured credentials.');
-    expect(brain.status().note).toContain(SETUP_HINT);
+    expect(brain.status().note).toContain(CLAUDE_SETUP_HINT);
   });
 
   test('fails a busy turn instead of answering it from the demo brain, then carries on', async () => {
@@ -248,7 +281,7 @@ describe('withFallback', () => {
       if (calls === 1) throw new BrainBusyError('Claude is rate limiting this account.');
       yield 'Back';
     });
-    const brain = withFallback(primary, fallback, silentLogger);
+    const brain = withFallback(primary, fallback, { logger: silentLogger, revealProblems: true });
 
     await expect(collect(brain.reply(turnFor('who are you')))).rejects.toBeInstanceOf(BrainBusyError);
     const second = await collect(brain.reply(turnFor('who are you')));
@@ -262,7 +295,7 @@ describe('withFallback', () => {
       yield 'Half a';
       throw new Error('socket closed');
     });
-    const brain = withFallback(primary, fallback, silentLogger);
+    const brain = withFallback(primary, fallback, { logger: silentLogger, revealProblems: true });
     const heard: string[] = [];
 
     const failure = (async () => {
@@ -278,10 +311,24 @@ describe('withFallback', () => {
       yield 'Half a';
       throw new BrainUnavailableError('Claude rejected the configured credentials.');
     });
-    const brain = withFallback(primary, fallback, silentLogger);
+    const brain = withFallback(primary, fallback, { logger: silentLogger, revealProblems: true });
 
     await expect(collect(brain.reply(turnFor('hi')))).rejects.toBeInstanceOf(BrainUnavailableError);
     expect(brain.status().provider).toBe('scripted');
+  });
+
+  test('keeps the reason to the server log when told not to reveal problems', async () => {
+    const errors: string[] = [];
+    const logger: Logger = { ...silentLogger, error: (message, fields) => void errors.push(`${message} ${JSON.stringify(fields ?? {})}`) };
+    const primary = brainThat(async function* () {
+      throw new BrainUnavailableError('Claude rejected the configured credentials.');
+    });
+    const brain = withFallback(primary, fallback, { logger, revealProblems: false });
+
+    await collect(brain.reply(turnFor('who are you')));
+
+    expect(brain.status().note).toBe('Using the demo brain: the configured one is not answering. The server log says why.');
+    expect(errors.join(' ')).toContain('Claude rejected the configured credentials.');
   });
 
   test('stays quiet when the failure was the caller hanging up', async () => {
@@ -290,7 +337,7 @@ describe('withFallback', () => {
       controller.abort();
       throw new Error('aborted');
     });
-    const brain = withFallback(primary, fallback, silentLogger);
+    const brain = withFallback(primary, fallback, { logger: silentLogger, revealProblems: true });
 
     expect(await collect(brain.reply(turnFor('hi', [greeting], controller.signal)))).toBe('');
     expect(brain.status().provider).toBe('claude');
@@ -301,39 +348,78 @@ describe('createBrain', () => {
   const claude = brainThat(async function* () {
     yield 'claude';
   });
-  const base = { model: 'claude-opus-5-5', logger: silentLogger, pathExists: () => false };
+  const chat = (endpoint: ChatEndpoint): Brain => ({
+    status: () => ({
+      provider: endpoint.provider,
+      label: endpoint.label,
+      model: endpoint.model,
+      sees: endpoint.sees,
+      destination: endpoint.destination,
+      note: 'chat',
+    }),
+    async *reply() {
+      yield 'chat';
+    },
+  });
+  const unexpected = (): Brain => {
+    throw new Error('This brain should not have been built.');
+  };
+  const settings = { model: null, vision: null, reasoningEffort: null };
+  const base = { settings, logger: silentLogger, revealProblems: true, pathExists: () => false, createClaude: () => claude, createChat: unexpected };
 
   test('uses the scripted brain when asked to', () => {
-    const brain = createBrain({ ...base, mode: 'scripted', env: { ANTHROPIC_API_KEY: 'k' }, createClaude: () => claude });
+    const brain = createBrain({ ...base, mode: 'scripted', env: { ANTHROPIC_API_KEY: 'k' }, createClaude: unexpected });
 
     expect(brain.status().provider).toBe('scripted');
   });
 
   test('uses the scripted brain and says how to connect Claude when no credentials exist', () => {
-    const brain = createBrain({ ...base, mode: 'auto', env: {}, createClaude: () => claude });
+    const brain = createBrain({ ...base, mode: 'auto', env: {} });
 
     expect(brain.status()).toMatchObject({ provider: 'scripted' });
-    expect(brain.status().note).toContain(SETUP_HINT);
+    expect(brain.status().note).toContain(CLAUDE_SETUP_HINT);
   });
 
-  test('uses Claude with the configured model when credentials exist', async () => {
-    const models: string[] = [];
+  test('stays on Claude or the demo when left on automatic, whatever other keys are around', () => {
+    const brain = createBrain({ ...base, mode: 'auto', env: { OPENAI_API_KEY: 'sk-openai-test', OMNIROUTE_API_KEY: 'or-test-key' } });
+
+    expect(brain.status().provider).toBe('scripted');
+  });
+
+  test('uses Claude with its default model and sight when credentials exist', async () => {
+    const choices: ClaudeChoice[] = [];
     const brain = createBrain({
       ...base,
       mode: 'auto',
       env: { ANTHROPIC_API_KEY: 'k' },
-      createClaude: (model) => {
-        models.push(model);
+      createClaude: (choice) => {
+        choices.push(choice);
         return claude;
       },
     });
 
-    expect(models).toEqual(['claude-opus-5-5']);
+    expect(choices).toEqual([{ model: 'claude-opus-5-5', sees: true }]);
     expect(await collect(brain.reply(turnFor('hi')))).toBe('claude');
   });
 
+  test('gives Claude the chosen model and keeps frames from it when sight is switched off', () => {
+    const choices: ClaudeChoice[] = [];
+    createBrain({
+      ...base,
+      mode: 'claude',
+      settings: { ...settings, model: 'claude-haiku-5-5', vision: false },
+      env: {},
+      createClaude: (choice) => {
+        choices.push(choice);
+        return claude;
+      },
+    });
+
+    expect(choices).toEqual([{ model: 'claude-haiku-5-5', sees: false }]);
+  });
+
   test('tries Claude without checking for credentials when forced', () => {
-    const brain = createBrain({ ...base, mode: 'claude', env: {}, createClaude: () => claude });
+    const brain = createBrain({ ...base, mode: 'claude', env: {} });
 
     expect(brain.status().provider).toBe('claude');
   });
@@ -353,8 +439,142 @@ describe('createBrain', () => {
 
     expect(failing).toMatchObject({ provider: 'claude' });
     expect(failing.note).toContain('No Claude credentials were found.');
-    expect(failing.note).toContain(SETUP_HINT);
+    expect(failing.note).toContain(CLAUDE_SETUP_HINT);
     expect(reply).toBe('claude');
     expect(brain.status().note).toBe('primary');
+  });
+
+  test('keeps saying why replies fail after a turn that produced no words', async () => {
+    let attempts = 0;
+    const flaky = brainThat(async function* () {
+      attempts += 1;
+      if (attempts === 1) throw new BrainUnavailableError('No Claude credentials were found.');
+      // A caller who hangs up, or a reply with nothing in it, proves nothing about the fix.
+    });
+    const brain = createBrain({ ...base, mode: 'claude', env: {}, createClaude: () => flaky });
+
+    await expect(collect(brain.reply(turnFor('hi')))).rejects.toBeInstanceOf(BrainUnavailableError);
+    const silent = await collect(brain.reply(turnFor('hi')));
+
+    expect(silent).toBe('');
+    expect(brain.status().note).toContain('No Claude credentials were found.');
+  });
+
+  test('says on the settings page when the last reply failed for a passing reason, until one succeeds', async () => {
+    let attempts = 0;
+    const flaky = brainThat(async function* () {
+      attempts += 1;
+      if (attempts === 1) throw new BrainBusyError('Claude could not be reached.');
+      yield 'claude';
+    });
+    const brain = createBrain({ ...base, mode: 'claude', env: {}, createClaude: () => flaky });
+
+    await expect(collect(brain.reply(turnFor('hi')))).rejects.toBeInstanceOf(BrainBusyError);
+    const failing = brain.status().note;
+    await collect(brain.reply(turnFor('hi')));
+
+    expect(failing).toBe('Claude could not be reached. The last reply failed for that reason; it may pass on its own.');
+    expect(brain.status().note).toBe('primary');
+  });
+
+  test.each([
+    [new BrainUnavailableError('Claude rejected the configured credentials.'), 'Replies are failing. The server log says why.'],
+    [new BrainBusyError('Claude is rate limiting this account.'), 'The last reply failed. The server log says why.'],
+  ])('tells visitors only that replies are failing when told not to reveal problems', async (problem, note) => {
+    const failing = brainThat(async function* () {
+      throw problem;
+    });
+    const brain = createBrain({ ...base, revealProblems: false, mode: 'claude', env: {}, createClaude: () => failing });
+
+    await collect(brain.reply(turnFor('hi'))).catch(() => undefined);
+
+    expect(brain.status().note).toBe(note);
+  });
+
+  test.each([
+    ['chatgpt', { OPENAI_API_KEY: 'sk-openai-test' }, 'ChatGPT'],
+    ['chatgpt', { OMNIROUTE_API_KEY: 'or-test-key' }, 'ChatGPT via OmniRoute'],
+    ['cursor', { OMNIROUTE_API_KEY: 'or-test-key' }, 'Cursor via OmniRoute'],
+    ['antigravity', { OMNIROUTE_API_KEY: 'or-test-key' }, 'Antigravity via OmniRoute'],
+    ['omniroute', { OMNIROUTE_API_KEY: 'or-test-key' }, 'OmniRoute'],
+  ] as const)('connects %s with %o as "%s", without touching Claude', async (mode, env, label) => {
+    const endpoints: ChatEndpoint[] = [];
+    const brain = createBrain({
+      ...base,
+      mode,
+      env,
+      createClaude: unexpected,
+      createChat: (endpoint) => {
+        endpoints.push(endpoint);
+        return chat(endpoint);
+      },
+    });
+
+    expect(endpoints).toHaveLength(1);
+    expect(brain.status()).toMatchObject({ provider: mode, label });
+    expect(await collect(brain.reply(turnFor('hi')))).toBe('chat');
+  });
+
+  test('passes the chosen model and settings to the chat route', () => {
+    const endpoints: ChatEndpoint[] = [];
+    createBrain({
+      ...base,
+      mode: 'cursor',
+      settings: { model: 'composer-2.5', vision: true, reasoningEffort: 'medium' },
+      env: { OMNIROUTE_API_KEY: 'or-test-key' },
+      createChat: (endpoint) => {
+        endpoints.push(endpoint);
+        return chat(endpoint);
+      },
+    });
+
+    expect(endpoints[0]).toMatchObject({ model: 'cu/composer-2.5', sees: true, reasoningEffort: 'medium' });
+  });
+
+  test('records at startup which route a chat brain takes, for the operator, without the key', () => {
+    const lines: string[] = [];
+    const logger: Logger = { ...silentLogger, info: (message, fields) => void lines.push(`${message} ${JSON.stringify(fields ?? {})}`) };
+
+    createBrain({ ...base, logger, mode: 'chatgpt', env: { OMNIROUTE_API_KEY: 'or-test-key' }, createChat: chat });
+
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('ChatGPT via OmniRoute');
+    expect(lines[0]).toContain('http://localhost:20128/v1');
+    expect(lines[0]).toContain('cx/gpt-6.1-sol-low');
+    expect(lines[0]).not.toContain('or-test-key');
+  });
+
+  test.each(['chatgpt', 'cursor', 'antigravity', 'omniroute'] as const)('refuses to start %s without its key, naming the setting', (mode) => {
+    expect(() => createBrain({ ...base, mode, env: {} })).toThrow(new RegExp(`TANDEM_BRAIN=${mode}.*_API_KEY`, 's'));
+  });
+
+  test('never answers from the demo brain when a chat route fails, and gives that route’s own advice', async () => {
+    const failing: Brain = {
+      ...chat({ provider: 'cursor', label: 'Cursor via OmniRoute', model: 'cu/auto', sees: false, destination: 'd' } as ChatEndpoint),
+      async *reply() {
+        throw new BrainUnavailableError('Cursor via OmniRoute rejected the configured key.');
+      },
+    };
+    const brain = createBrain({ ...base, mode: 'cursor', env: { OMNIROUTE_API_KEY: 'or-test-key' }, createChat: () => failing });
+
+    await expect(collect(brain.reply(turnFor('hi')))).rejects.toBeInstanceOf(BrainUnavailableError);
+
+    expect(brain.status()).toMatchObject({ provider: 'cursor' });
+    expect(brain.status().note).toContain('Cursor via OmniRoute rejected the configured key.');
+    expect(brain.status().note).toContain('OMNIROUTE_API_KEY');
+    expect(brain.status().note).not.toContain('ant auth login');
+  });
+
+  test('warns once at startup when the key would cross a network unencrypted, and never logs the key', () => {
+    const warnings: string[] = [];
+    const logger: Logger = { ...silentLogger, warn: (message, fields) => void warnings.push(`${message} ${JSON.stringify(fields ?? {})}`) };
+    const env = { OMNIROUTE_API_KEY: 'or-test-key', TANDEM_ALLOW_PLAIN_HTTP: 'on' };
+
+    createBrain({ ...base, logger, mode: 'omniroute', env, createChat: chat });
+    createBrain({ ...base, logger, mode: 'omniroute', env: { ...env, OMNIROUTE_BASE_URL: 'http://gateway.lan:20128/v1' }, createChat: chat });
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('gateway.lan:20128');
+    expect(warnings[0]).not.toContain('or-test-key');
   });
 });

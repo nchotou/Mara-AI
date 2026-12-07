@@ -8,6 +8,7 @@ import { personaStyle } from '../../components/personaStyle.ts';
 import { VideoPreview } from '../../components/VideoPreview.tsx';
 import type { MediaState } from '../../hooks/useMedia.ts';
 import type { UpdatePrefs } from '../../hooks/usePrefs.ts';
+import { cameraHint } from '../../lib/brain.ts';
 import type { Prefs } from '../../lib/prefs.ts';
 
 interface GreenRoomProps {
@@ -88,17 +89,9 @@ function MicCheck({ media, checking, onToggleCheck, prefs, updatePrefs }: MicChe
   );
 }
 
-/** What the camera switch promises depends on the brain, which may not be known yet. */
-function cameraHintFor(personaName: string, brain: BrainStatus | null): string {
-  if (!brain) return 'You will see yourself. What else happens depends on which brain is answering.';
-  if (brain.provider === 'claude') return `Sends ${personaName} a still frame with each thing you say. Frames are not saved.`;
-  return 'You will see yourself, but the demo brain cannot see. Connect a Claude model for sight.';
-}
-
 /** The pause before a call: test devices, read what to expect, then start. */
 export function GreenRoom(props: GreenRoomProps) {
   const { persona, prefs, updatePrefs, media, checking, onToggleCheck, brain, brainError, onRetryBrain, starting, startError, onStart } = props;
-  const cameraHint = cameraHintFor(persona.name, brain);
 
   return (
     <section className="greenroom" aria-labelledby="greenroom-title" style={personaStyle(persona)}>
@@ -108,7 +101,7 @@ export function GreenRoom(props: GreenRoomProps) {
 
       <MicCheck media={media} checking={checking} onToggleCheck={onToggleCheck} prefs={prefs} updatePrefs={updatePrefs} />
 
-      <Switch checked={prefs.cameraOn} onChange={(cameraOn) => updatePrefs({ cameraOn })} label={`Let ${persona.name} see me`} hint={cameraHint} />
+      <Switch checked={prefs.cameraOn} onChange={(cameraOn) => updatePrefs({ cameraOn })} label={`Let ${persona.name} see me`} hint={cameraHint(persona.name, brain)} />
       {checking && prefs.cameraOn && media.cameraProblem && (
         <p className="notice notice--problem" role="alert">
           {mediaProblemCopy(media.cameraProblem, 'camera')}

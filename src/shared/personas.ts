@@ -1,21 +1,7 @@
-import type { PersonaId } from './types.ts';
+import type { AgentLook, AgentProfile, AgentVoice, BuiltInPersonaId, PersonaId } from './types.ts';
 
-export interface PersonaLook {
-  skin: string;
-  skinShade: string;
-  hair: string;
-  hairStyle: 'bob' | 'crop';
-  top: string;
-  accent: string;
-  backdrop: [string, string];
-}
-
-export interface PersonaVoice {
-  /** Substrings matched against installed voice names, best first. */
-  preferred: string[];
-  pitch: number;
-  rate: number;
-}
+export type PersonaLook = AgentLook;
+export type PersonaVoice = AgentVoice;
 
 export interface Persona {
   id: PersonaId;
@@ -70,9 +56,9 @@ export const PERSONAS: readonly Persona[] = [
   },
 ];
 
-export const DEFAULT_PERSONA_ID: PersonaId = 'mara';
+export const DEFAULT_PERSONA_ID: BuiltInPersonaId = 'mara';
 
-export function isPersonaId(value: unknown): value is PersonaId {
+export function isPersonaId(value: unknown): value is BuiltInPersonaId {
   return PERSONAS.some((persona) => persona.id === value);
 }
 
@@ -80,4 +66,40 @@ export function getPersona(id: PersonaId): Persona {
   const persona = PERSONAS.find((candidate) => candidate.id === id);
   if (!persona) throw new Error(`Unknown persona: ${id}`);
   return persona;
+}
+
+export function builtInAgents(): AgentProfile[] {
+  return PERSONAS.map((persona) => ({
+    ...persona,
+    builtIn: true,
+    role: 'Conversational Companion',
+    avatarMode: 'svg',
+    avatarPhotoUrl: null,
+    maxAutonomyTier: 1,
+    createdAt: 0,
+    updatedAt: 0,
+  }));
+}
+
+export function agentToPersona(agent: AgentProfile): Persona {
+  return {
+    id: agent.id,
+    name: agent.name,
+    tagline: agent.tagline,
+    description: agent.description,
+    greeting: agent.greeting,
+    manner: agent.manner,
+    look: agent.look,
+    voice: agent.voice,
+  };
+}
+
+export function findPersonaInAgents(id: string, agents: readonly AgentProfile[]): Persona | null {
+  const match = agents.find((agent) => agent.id === id);
+  if (match) return agentToPersona(match);
+  return isPersonaId(id) ? getPersona(id) : null;
+}
+
+export function resolvePersonaOrFallback(id: string, agents: readonly AgentProfile[]): Persona {
+  return findPersonaInAgents(id, agents) ?? getPersona(DEFAULT_PERSONA_ID);
 }

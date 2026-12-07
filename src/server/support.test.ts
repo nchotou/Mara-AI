@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_MODEL, loadConfig } from './config.ts';
+import { BRAIN_MODES, loadConfig } from './config.ts';
 import { createLogger, describeError, silentLogger } from './logger.ts';
 import { createRateLimiter } from './rateLimit.ts';
 
@@ -13,7 +13,9 @@ describe('loadConfig', () => {
       production: false,
       dbPath: 'data/tandem.db',
       brainMode: 'auto',
-      model: DEFAULT_MODEL,
+      model: null,
+      vision: null,
+      reasoningEffort: null,
       sessionMinutes: 10,
       turnsPerHour: 600,
     });
@@ -26,7 +28,9 @@ describe('loadConfig', () => {
         TANDEM_HOST: '0.0.0.0',
         TANDEM_DB: ' /tmp/x.db ',
         TANDEM_BRAIN: 'Scripted',
-        TANDEM_MODEL: 'claude-haiku-5-5',
+        TANDEM_MODEL: ' claude-haiku-5-5 ',
+        TANDEM_VISION: 'Off',
+        TANDEM_REASONING_EFFORT: 'High',
         TANDEM_SESSION_MINUTES: '25',
         TANDEM_TURNS_PER_HOUR: '90',
       },
@@ -39,6 +43,8 @@ describe('loadConfig', () => {
       dbPath: '/tmp/x.db',
       brainMode: 'scripted',
       model: 'claude-haiku-5-5',
+      vision: false,
+      reasoningEffort: 'high',
       sessionMinutes: 25,
       turnsPerHour: 90,
     });
@@ -55,6 +61,32 @@ describe('loadConfig', () => {
     expect(loadConfig({ TANDEM_HOST: host }).host).toBe(host);
   });
 
+  test.each(BRAIN_MODES)('accepts the brain "%s", in any letter case', (mode) => {
+    expect(loadConfig({ TANDEM_BRAIN: ` ${mode.toUpperCase()} ` }).brainMode).toBe(mode);
+  });
+
+  test('offers ChatGPT, Cursor, Antigravity and OmniRoute beside Claude and the demo', () => {
+    expect([...BRAIN_MODES]).toEqual(['auto', 'claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute', 'scripted']);
+  });
+
+  test.each([
+    ['on', true],
+    ['TRUE', true],
+    ['1', true],
+    ['off', false],
+    ['false', false],
+    ['0', false],
+    ['  ', null],
+  ])('reads TANDEM_VISION=%s as %s', (raw, vision) => {
+    expect(loadConfig({ TANDEM_VISION: raw }).vision).toBe(vision);
+  });
+
+  test('reads a reasoning effort, including switching it off', () => {
+    expect(loadConfig({ TANDEM_REASONING_EFFORT: 'none' }).reasoningEffort).toBe('none');
+    expect(loadConfig({ TANDEM_REASONING_EFFORT: 'OFF' }).reasoningEffort).toBe('off');
+    expect(loadConfig({ TANDEM_REASONING_EFFORT: '' }).reasoningEffort).toBeNull();
+  });
+
   test('treats the --production flag and NODE_ENV as production', () => {
     expect(loadConfig({}, ['--production']).production).toBe(true);
     expect(loadConfig({ NODE_ENV: 'production' }).production).toBe(true);
@@ -65,7 +97,9 @@ describe('loadConfig', () => {
     [{ PORT: 'abc' }, /PORT must be a whole number/],
     [{ TANDEM_SESSION_MINUTES: '500' }, /TANDEM_SESSION_MINUTES/],
     [{ TANDEM_TURNS_PER_HOUR: '0' }, /TANDEM_TURNS_PER_HOUR/],
-    [{ TANDEM_BRAIN: 'gpt' }, /TANDEM_BRAIN must be auto, claude, or scripted/],
+    [{ TANDEM_BRAIN: 'gpt' }, /TANDEM_BRAIN must be auto, claude, chatgpt, cursor, antigravity, omniroute, or scripted/],
+    [{ TANDEM_VISION: 'maybe' }, /TANDEM_VISION must be on or off/],
+    [{ TANDEM_REASONING_EFFORT: 'extreme' }, /TANDEM_REASONING_EFFORT must be none, minimal, low, medium, high, xhigh, max, or off/],
   ])('rejects %o with a message that names the setting', (env, message) => {
     expect(() => loadConfig(env)).toThrow(message);
   });

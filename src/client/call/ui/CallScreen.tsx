@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useNavigate } from 'react-router';
-import { getPersona } from '../../../shared/personas.ts';
-import type { ConversationDetail, ServerStatus } from '../../../shared/types.ts';
-import { AvatarFace } from '../../components/AvatarFace.tsx';
+import { agentToPersona, builtInAgents } from '../../../shared/personas.ts';
+import type { AgentProfile, ConversationDetail, ServerStatus, ToolExecutionRecord } from '../../../shared/types.ts';
 import type { AvatarMood } from '../../components/AvatarFace.tsx';
+import { AvatarRenderer } from '../../components/AvatarRenderer.tsx';
 import { LoadingNote } from '../../components/bits.tsx';
 import { Icon } from '../../components/Icon.tsx';
+import { InterfaceSwitcher } from '../../components/InterfaceSwitcher.tsx';
 import { personaStyle } from '../../components/personaStyle.ts';
 import { Logo } from '../../components/Shell.tsx';
 import { TranscriptAnnouncer } from '../../components/TranscriptList.tsx';
@@ -14,18 +15,26 @@ import { VideoPreview } from '../../components/VideoPreview.tsx';
 import { useCallEngine } from '../../hooks/useCallEngine.ts';
 import { useMedia } from '../../hooks/useMedia.ts';
 import { usePrefs } from '../../hooks/usePrefs.ts';
+import { api } from '../../lib/client.ts';
 import { formatDuration } from '../../lib/format.ts';
 import { paths } from '../../lib/routes.ts';
 import type { CallEngine } from '../engine.ts';
 import { remainingMs, isReplying } from '../state.ts';
 import type { CallPhase, CallState, EndReason } from '../state.ts';
+import { AmbientHudView } from './AmbientHudView.tsx';
+import { ApprovalCard } from './ApprovalCard.tsx';
 import { CallNotices } from './CallNotices.tsx';
+import { CommandCenterView } from './CommandCenterView.tsx';
 import { ControlDock } from './ControlDock.tsx';
+import { GuidedCallView } from './GuidedCallView.tsx';
+import { KillSwitchButton } from './KillSwitchButton.tsx';
 import { TranscriptPanel } from './TranscriptPanel.tsx';
 
 interface CallScreenProps {
   conversation: ConversationDetail;
   status: ServerStatus;
+  agent: AgentProfile;
+  agents?: readonly AgentProfile[];
 }
 
 /** What the transcript page is told about the call that just finished. */
@@ -169,9 +178,11 @@ function Captions({ state, personaName }: CaptionsProps) {
 interface CallHeaderProps {
   personaName: string;
   state: CallState;
+  switcher: ReactNode;
+  killSwitch: ReactNode;
 }
 
-function CallHeader({ personaName, state }: CallHeaderProps) {
+function CallHeader({ personaName, state, switcher, killSwitch }: CallHeaderProps) {
   return (
     <header className="call__top">
       <span className="call__brand">
@@ -188,6 +199,8 @@ function CallHeader({ personaName, state }: CallHeaderProps) {
           {PHASE_LABEL[state.phase]}
         </span>
       </div>
+      {switcher}
+      {killSwitch}
       <p className="call__clock" title="Time left in this session">
         <Icon name="clock" size={16} />
         <span className="visually-hidden">Time left: </span>
@@ -201,10 +214,32 @@ function CallHeader({ personaName, state }: CallHeaderProps) {
   );
 }
 
-export function CallScreen({ conversation, status }: CallScreenProps) {
-  const persona = getPersona(conversation.personaId);
+export function CallScreen({ conversation, status, agent, agents = builtInAgents() }: CallScreenProps) {
+  const persona = agentToPersona(agent);
   const [prefs, updatePrefs] = usePrefs();
+  const [executions, setExecutions] = useState<ToolExecutionRecord[]>([]);
+  const [killSwitchActive, setKillSwitchActive] = useState(false);
+  const [approvalBusy, setApprovalBusy] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const upsertExecution = useCallback((execution: ToolExecutionRecord): void => {
+    setExecutions((prev) => [execution, ...prev.filter((item) => item.id !== execution.id)]);
+  }, []);
+
+  const refreshTools = useCallback(async (): Promise<void> => {
+    try {
+      const [toolInfo, execs] = await Promise.all([api.listTools(), api.listToolExecutions()]);
+      setKillSwitchActive(toolInfo.killSwitch.active);
+      setExecutions(execs);
+    } catch {
+      // Offline resilient.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshTools();
+  }, [refreshTools]);
+
   const { engine, state } = useCallEngine({
     conversation,
     persona,
@@ -212,7 +247,8 @@ export function CallScreen({ conversation, status }: CallScreenProps) {
     micMuted: false,
     cameraOn: prefs.cameraOn,
     voiceInterrupt: prefs.voiceInterrupt,
-    sendFrames: status.brain.provider === 'claude',
+    sendFrames: status.brain.sees,
+    onToolEvent: upsertExecution,
     videoRef,
   });
   const media = useMedia({
@@ -238,10 +274,143 @@ export function CallScreen({ conversation, status }: CallScreenProps) {
     updatePrefs({ cameraOn: !state.cameraOn });
   };
 
+  const triggerKillSwitch = async (): Promise<void> => {
+    engine.interrupt();
+    const statusRes = await api.setKillSwitch(true, 'ui_button');
+    setKillSwitchActive(statusRes.active);
+    void refreshTools();
+  };
+
+  const resetKillSwitch = async (): Promise<void> => {
+    const statusRes = await api.setKillSwitch(false);
+    setKillSwitchActive(statusRes.active);
+    void refreshTools();
+  };
+
+  const approveExecution = async (id: string, confirmCode?: string): Promise<void> => {
+    setApprovalBusy(true);
+    try {
+      const updated = await api.approveToolExecution(id, confirmCode);
+      upsertExecution(updated);
+    } finally {
+      setApprovalBusy(false);
+    }
+  };
+
+  const denyExecution = async (id: string): Promise<void> => {
+    setApprovalBusy(true);
+    try {
+      const updated = await api.denyToolExecution(id);
+      upsertExecution(updated);
+    } finally {
+      setApprovalBusy(false);
+    }
+  };
+
+  const pendingApprovals = executions.filter((item) => item.status === 'pending_approval');
+  const approvalBanner =
+    pendingApprovals.length > 0 ? (
+      <div className="approval-stack">
+        {pendingApprovals.map((item) => (
+          <ApprovalCard
+            key={item.id}
+            execution={item}
+            busy={approvalBusy}
+            onApprove={(id, code) => void approveExecution(id, code)}
+            onDeny={(id) => void denyExecution(id)}
+          />
+        ))}
+      </div>
+    ) : null;
+
+  const killSwitch = (
+    <KillSwitchButton
+      active={killSwitchActive}
+      onTrigger={() => void triggerKillSwitch()}
+      onReset={() => void resetKillSwitch()}
+    />
+  );
+
+  const switcher = <InterfaceSwitcher mode={prefs.interfaceMode} onChange={(interfaceMode) => updatePrefs({ interfaceMode })} compact />;
+
+  if (prefs.interfaceMode === 'ambient_hud') {
+    return (
+      <div className="call call--mode" style={personaStyle(persona)}>
+        <AmbientHudView
+          agent={agent}
+          persona={persona}
+          state={state}
+          mood={MOOD[state.phase]}
+          getMouth={engine.mouth}
+          phaseLabel={PHASE_LABEL[state.phase]}
+          micLevel={media.level}
+          switcher={switcher}
+          killSwitch={killSwitch}
+          approvals={approvalBanner}
+          onToggleMic={() => engine.setMicMuted(!state.micMuted)}
+          onInterrupt={engine.interrupt}
+          onSend={engine.sendText}
+          onEnd={hangUp}
+        />
+        <TranscriptAnnouncer lines={state.transcript} personaName={persona.name} includeReplies={!state.voiceAudible} />
+      </div>
+    );
+  }
+
+  if (prefs.interfaceMode === 'command_center') {
+    return (
+      <div className="call call--mode" style={personaStyle(persona)}>
+        <CommandCenterView
+          agent={agent}
+          agents={agents}
+          persona={persona}
+          brain={status.brain}
+          state={state}
+          mood={MOOD[state.phase]}
+          getMouth={engine.mouth}
+          phaseLabel={PHASE_LABEL[state.phase]}
+          switcher={switcher}
+          killSwitch={killSwitch}
+          approvals={approvalBanner}
+          executions={executions}
+          onExecutionCreated={upsertExecution}
+          onToggleMic={() => engine.setMicMuted(!state.micMuted)}
+          onInterrupt={engine.interrupt}
+          onSend={engine.sendText}
+          onEnd={hangUp}
+        />
+        <TranscriptAnnouncer lines={state.transcript} personaName={persona.name} includeReplies={!state.voiceAudible} />
+      </div>
+    );
+  }
+
+  if (prefs.interfaceMode === 'guided_wizard') {
+    return (
+      <div className="call call--mode" style={personaStyle(persona)}>
+        <GuidedCallView
+          agent={agent}
+          persona={persona}
+          state={state}
+          mood={MOOD[state.phase]}
+          getMouth={engine.mouth}
+          switcher={switcher}
+          killSwitch={killSwitch}
+          approvals={approvalBanner}
+          onToggleMic={() => engine.setMicMuted(!state.micMuted)}
+          onInterrupt={engine.interrupt}
+          onSend={engine.sendText}
+          onEnd={hangUp}
+        />
+        <TranscriptAnnouncer lines={state.transcript} personaName={persona.name} includeReplies={!state.voiceAudible} />
+      </div>
+    );
+  }
+
   return (
     <div className={`call ${panel.open ? 'call--with-panel' : ''}`} style={personaStyle(persona)}>
       <div className="call__main">
-        <CallHeader personaName={persona.name} state={state} />
+        <CallHeader personaName={persona.name} state={state} switcher={switcher} killSwitch={killSwitch} />
+        {approvalBanner}
         <CallNotices
           state={state}
           personaName={persona.name}
@@ -253,7 +422,7 @@ export function CallScreen({ conversation, status }: CallScreenProps) {
 
         <div className="stage">
           <div className={`portrait portrait--${state.phase}`}>
-            <AvatarFace persona={persona} mood={MOOD[state.phase]} getMouth={engine.mouth} label={`${persona.name}, an AI persona`} />
+            <AvatarRenderer agent={agent} persona={persona} mood={MOOD[state.phase]} getMouth={engine.mouth} label={`${persona.name}, an AI persona`} />
           </div>
           {prefs.captions && <Captions state={state} personaName={persona.name} />}
           {state.cameraOn && media.cameraStream && <VideoPreview className="selfview" stream={media.cameraStream} videoRef={videoRef} label="Your camera" />}

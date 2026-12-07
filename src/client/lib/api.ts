@@ -1,13 +1,47 @@
 import { parseSse } from '../../shared/sse.ts';
 import type {
+  AccountProfile,
+  AgentLook,
+  AgentProfile,
+  AgentVoice,
   ApiResponse,
+  AuditChainVerification,
+  AuthSessionOverview,
+  AutonomyTier,
+  AvatarAsset,
+  AvatarMode,
+  AvatarSidecarStatus,
+  BillingOverview,
+  BillingSubscription,
+  ChannelBinding,
+  ChannelInboundResult,
+  ChannelPlatform,
   Conversation,
   ConversationDetail,
+  CreatedChannelBinding,
+  DepartmentPackSummary,
   InterruptedTurn,
+  KillSwitchStatus,
+  MemoryEntry,
+  MemoryKind,
+  OrchestrationRun,
+  PackConfig,
   PersonaId,
+  PlanTier,
   ServerStatus,
+  SkillEntry,
+  SystemHealthReport,
+  ToolDefinitionSummary,
+  ToolExecutionRecord,
+  ToolExecutionStatus,
   TurnEvent,
   TurnRequest,
+  VerticalPackId,
+  VoiceEngineProvider,
+  VoiceEngineStatus,
+  VoiceProfile,
+  WorkspaceMember,
+  WorkspaceRole,
 } from '../../shared/types.ts';
 
 /** A failed request. `code` is the server's error code, or `network` / `aborted`. */
@@ -35,10 +69,134 @@ export interface TurnStreamOptions {
   onEvent: (event: TurnEvent) => void;
 }
 
+export interface AgentCreateInput {
+  name: string;
+  role: string;
+  tagline: string;
+  description: string;
+  greeting: string;
+  manner: string;
+  avatarMode?: AvatarMode;
+  avatarPhotoUrl?: string | null;
+  maxAutonomyTier?: AutonomyTier;
+  look: AgentLook;
+  voice: AgentVoice;
+}
+
+export type AgentPatch = Partial<AgentCreateInput>;
+
+export interface MemoryCreateInput {
+  agentId?: string | null;
+  kind?: MemoryKind;
+  content: string;
+  importance?: number;
+  sourceConversationId?: string | null;
+}
+
+export type MemoryPatch = Partial<Omit<MemoryCreateInput, 'sourceConversationId'>>;
+
+export interface SkillCreateInput {
+  agentId?: string | null;
+  name: string;
+  triggerPhrase: string;
+  instructions: string;
+  requiredTier?: AutonomyTier;
+  enabled?: boolean;
+}
+
+export type SkillPatch = Partial<SkillCreateInput>;
+
 export interface Api {
   status(): Promise<ServerStatus>;
   /** Round-trip time to the server in milliseconds. */
   ping(): Promise<number>;
+  listAgents(): Promise<AgentProfile[]>;
+  createAgent(input: AgentCreateInput): Promise<AgentProfile>;
+  updateAgent(id: string, patch: AgentPatch): Promise<AgentProfile>;
+  deleteAgent(id: string): Promise<void>;
+  listMemories(filter?: { agentId?: string; query?: string }): Promise<MemoryEntry[]>;
+  createMemory(input: MemoryCreateInput): Promise<MemoryEntry>;
+  updateMemory(id: string, patch: MemoryPatch): Promise<MemoryEntry>;
+  deleteMemory(id: string): Promise<void>;
+  listSkills(agentId?: string): Promise<SkillEntry[]>;
+  createSkill(input: SkillCreateInput): Promise<SkillEntry>;
+  updateSkill(id: string, patch: SkillPatch): Promise<SkillEntry>;
+  deleteSkill(id: string): Promise<void>;
+  listTools(): Promise<{ tools: ToolDefinitionSummary[]; killSwitch: KillSwitchStatus }>;
+  executeTool(input: {
+    toolName: string;
+    args?: Record<string, unknown>;
+    agentId?: string;
+    conversationId?: string | null;
+    channel?: string;
+  }): Promise<ToolExecutionRecord>;
+  listToolExecutions(status?: ToolExecutionStatus): Promise<ToolExecutionRecord[]>;
+  verifyAuditChain(): Promise<AuditChainVerification>;
+  approveToolExecution(id: string, confirmCode?: string): Promise<ToolExecutionRecord>;
+  denyToolExecution(id: string): Promise<ToolExecutionRecord>;
+  setKillSwitch(active: boolean, reason?: string): Promise<KillSwitchStatus>;
+  avatarStatus(): Promise<AvatarSidecarStatus>;
+  listAvatars(): Promise<AvatarAsset[]>;
+  createAvatar(input: {
+    agentId?: string | null;
+    name: string;
+    mode: AvatarMode;
+    photos: string[];
+    palette: AgentLook;
+    styleSeed?: number;
+    consentAttested: true;
+  }): Promise<AvatarAsset>;
+  deleteAvatar(id: string): Promise<void>;
+  voiceStatus(): Promise<VoiceEngineStatus>;
+  listVoiceProfiles(): Promise<VoiceProfile[]>;
+  createVoiceProfile(input: {
+    agentId?: string | null;
+    name: string;
+    provider?: VoiceEngineProvider;
+    voiceName: string;
+    referenceAudioDataUrl?: string | null;
+    cloningConsent?: boolean;
+    pitch?: number;
+    rate?: number;
+    domainVocabulary?: string[];
+  }): Promise<VoiceProfile>;
+  deleteVoiceProfile(id: string): Promise<void>;
+  listChannels(): Promise<ChannelBinding[]>;
+  createChannel(input: {
+    platform: ChannelPlatform;
+    label: string;
+    externalHandle: string;
+    agentId: string;
+    allowRemoteTools?: boolean;
+    enabled?: boolean;
+  }): Promise<CreatedChannelBinding>;
+  updateChannel(id: string, patch: { label?: string; agentId?: string; allowRemoteTools?: boolean; enabled?: boolean }): Promise<ChannelBinding>;
+  deleteChannel(id: string): Promise<void>;
+  simulateChannelInbound(
+    id: string,
+    input: { text: string; senderHandle?: string; mode?: 'message' | 'voice_call' },
+  ): Promise<ChannelInboundResult>;
+  listPacks(): Promise<DepartmentPackSummary[]>;
+  installPack(packId: VerticalPackId): Promise<DepartmentPackSummary>;
+  updatePackConfig(packId: VerticalPackId, config: PackConfig): Promise<DepartmentPackSummary>;
+  uninstallPack(packId: VerticalPackId): Promise<void>;
+  listOrchestrationRuns(): Promise<OrchestrationRun[]>;
+  runOrchestration(input: {
+    packId?: VerticalPackId | null;
+    goal: string;
+    agentIds?: string[];
+    tradingOrderCheck?: { orderUsd?: number; currentDrawdownPct?: number; liveOrder?: boolean };
+  }): Promise<OrchestrationRun>;
+  promoteRunToSkill(runId: string, input: { name: string; triggerPhrase: string }): Promise<SkillEntry>;
+  getAuthMe(): Promise<AuthSessionOverview>;
+  registerAccount(input: { email: string; displayName: string; password: string }): Promise<AccountProfile>;
+  loginAccount(input: { email: string; password: string }): Promise<AccountProfile>;
+  inviteMember(input: { email: string; role: WorkspaceRole }): Promise<WorkspaceMember>;
+  updateMemberRole(id: string, role: WorkspaceRole): Promise<WorkspaceMember>;
+  removeMember(id: string): Promise<void>;
+  getBillingOverview(): Promise<BillingOverview>;
+  checkoutPlan(planTier: PlanTier): Promise<{ mode: 'stripe' | 'local'; checkoutUrl: string | null; subscription: BillingSubscription }>;
+  getSystemHealth(): Promise<SystemHealthReport>;
   listConversations(): Promise<Conversation[]>;
   createConversation(personaId: PersonaId): Promise<ConversationDetail>;
   getConversation(id: string): Promise<ConversationDetail>;
@@ -50,7 +208,7 @@ export interface Api {
   streamTurn(id: string, body: TurnRequest, options: TurnStreamOptions): Promise<void>;
 }
 
-const TURN_EVENT_TYPES: ReadonlySet<string> = new Set(['user', 'delta', 'done', 'error']);
+const TURN_EVENT_TYPES: ReadonlySet<string> = new Set(['user', 'delta', 'tool_event', 'done', 'error']);
 
 function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
@@ -127,6 +285,89 @@ export function createApi(fetchImpl: FetchLike = (input, init) => fetch(input, i
       await json<{ pong: boolean }>('/ping');
       return Math.round(now() - startedAt);
     },
+    listAgents: () => json<AgentProfile[]>('/agents'),
+    createAgent: (input) => json<AgentProfile>('/agents', 'POST', input),
+    updateAgent: (id, patch) => json<AgentProfile>(`/agents/${encodeURIComponent(id)}`, 'PATCH', patch),
+    async deleteAgent(id) {
+      await json<{ id: string }>(`/agents/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    listMemories: (filter) => {
+      const params = new URLSearchParams();
+      if (filter?.agentId) params.set('agentId', filter.agentId);
+      if (filter?.query) params.set('q', filter.query);
+      const qs = params.toString();
+      return json<MemoryEntry[]>(`/memories${qs ? `?${qs}` : ''}`);
+    },
+    createMemory: (input) => json<MemoryEntry>('/memories', 'POST', input),
+    updateMemory: (id, patch) => json<MemoryEntry>(`/memories/${encodeURIComponent(id)}`, 'PATCH', patch),
+    async deleteMemory(id) {
+      await json<{ id: string }>(`/memories/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    listSkills: (agentId) => {
+      const qs = agentId ? `?agentId=${encodeURIComponent(agentId)}` : '';
+      return json<SkillEntry[]>(`/skills${qs}`);
+    },
+    createSkill: (input) => json<SkillEntry>('/skills', 'POST', input),
+    updateSkill: (id, patch) => json<SkillEntry>(`/skills/${encodeURIComponent(id)}`, 'PATCH', patch),
+    async deleteSkill(id) {
+      await json<{ id: string }>(`/skills/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    listTools: () => json<{ tools: ToolDefinitionSummary[]; killSwitch: KillSwitchStatus }>('/tools'),
+    executeTool: (input) => json<ToolExecutionRecord>('/tools/execute', 'POST', input),
+    listToolExecutions: (status) => {
+      const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+      return json<ToolExecutionRecord[]>(`/tools/executions${qs}`);
+    },
+    verifyAuditChain: () => json<AuditChainVerification>('/tools/audit/verify'),
+    approveToolExecution: (id, confirmCode) =>
+      json<ToolExecutionRecord>(`/tools/executions/${encodeURIComponent(id)}/approve`, 'POST', confirmCode ? { confirmCode } : {}),
+    denyToolExecution: (id) => json<ToolExecutionRecord>(`/tools/executions/${encodeURIComponent(id)}/deny`, 'POST'),
+    setKillSwitch: (active, reason) =>
+      json<KillSwitchStatus>('/tools/kill-switch', 'POST', reason ? { active, reason } : { active }),
+    avatarStatus: () => json<AvatarSidecarStatus>('/avatars/status'),
+    listAvatars: () => json<AvatarAsset[]>('/avatars'),
+    createAvatar: (input) => json<AvatarAsset>('/avatars', 'POST', input),
+    async deleteAvatar(id) {
+      await json<{ id: string }>(`/avatars/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    voiceStatus: () => json<VoiceEngineStatus>('/voice/status'),
+    listVoiceProfiles: () => json<VoiceProfile[]>('/voice/profiles'),
+    createVoiceProfile: (input) => json<VoiceProfile>('/voice/profiles', 'POST', input),
+    async deleteVoiceProfile(id) {
+      await json<{ id: string }>(`/voice/profiles/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    listChannels: () => json<ChannelBinding[]>('/channels'),
+    createChannel: (input) => json<CreatedChannelBinding>('/channels', 'POST', input),
+    updateChannel: (id, patch) => json<ChannelBinding>(`/channels/${encodeURIComponent(id)}`, 'PATCH', patch),
+    async deleteChannel(id) {
+      await json<{ id: string }>(`/channels/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    simulateChannelInbound: (id, input) => json<ChannelInboundResult>(`/channels/${encodeURIComponent(id)}/simulate`, 'POST', input),
+    listPacks: () => json<DepartmentPackSummary[]>('/packs'),
+    installPack: (packId) => json<DepartmentPackSummary>(`/packs/${encodeURIComponent(packId)}/install`, 'POST'),
+    updatePackConfig: (packId, config) => json<DepartmentPackSummary>(`/packs/${encodeURIComponent(packId)}/config`, 'PATCH', config),
+    async uninstallPack(packId) {
+      await json<{ id: string }>(`/packs/${encodeURIComponent(packId)}`, 'DELETE');
+    },
+    listOrchestrationRuns: () => json<OrchestrationRun[]>('/packs/runs'),
+    runOrchestration: (input) => json<OrchestrationRun>('/packs/runs', 'POST', input),
+    promoteRunToSkill: (runId, input) => json<SkillEntry>(`/packs/runs/${encodeURIComponent(runId)}/promote-skill`, 'POST', input),
+    getAuthMe: () => json<AuthSessionOverview>('/auth/me'),
+    registerAccount: (input) => json<AccountProfile>('/auth/register', 'POST', input),
+    loginAccount: (input) => json<AccountProfile>('/auth/login', 'POST', input),
+    inviteMember: (input) => json<WorkspaceMember>('/auth/members', 'POST', input),
+    updateMemberRole: (id, role) => json<WorkspaceMember>(`/auth/members/${encodeURIComponent(id)}`, 'PATCH', { role }),
+    async removeMember(id) {
+      await json<{ id: string }>(`/auth/members/${encodeURIComponent(id)}`, 'DELETE');
+    },
+    getBillingOverview: () => json<BillingOverview>('/billing'),
+    checkoutPlan: (planTier) =>
+      json<{ mode: 'stripe' | 'local'; checkoutUrl: string | null; subscription: BillingSubscription }>(
+        '/billing/checkout',
+        'POST',
+        { planTier },
+      ),
+    getSystemHealth: () => json<SystemHealthReport>('/billing/health'),
     listConversations: () => json<Conversation[]>('/conversations'),
     createConversation: (personaId) => json<ConversationDetail>('/conversations', 'POST', { personaId }),
     getConversation: (id) => json<ConversationDetail>(`/conversations/${encodeURIComponent(id)}`),

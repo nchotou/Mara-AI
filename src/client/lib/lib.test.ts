@@ -68,6 +68,9 @@ describe('api client', () => {
     await api.deleteConversation('a b');
     await api.getConversation('a b');
     await api.status();
+    await api.listAgents();
+    await api.listMemories({ agentId: 'mara', query: 'goal' });
+    await api.listSkills('mara');
 
     expect(calls.map((call) => `${call.init?.method} ${call.url}`)).toEqual([
       'POST /api/conversations',
@@ -76,6 +79,9 @@ describe('api client', () => {
       'DELETE /api/conversations/a%20b',
       'GET /api/conversations/a%20b',
       'GET /api/status',
+      'GET /api/agents',
+      'GET /api/memories?agentId=mara&q=goal',
+      'GET /api/skills?agentId=mara',
     ]);
     expect(calls[0]?.init?.body).toBe('{"personaId":"idris"}');
     expect(calls[1]?.init?.headers).toEqual({ 'content-type': 'application/json' });
@@ -262,12 +268,13 @@ describe('preferences', () => {
 
   test('uses defaults when nothing has been saved', () => {
     expect(loadPrefs(memoryStorage())).toEqual(DEFAULT_PREFS);
-    expect(DEFAULT_PREFS).toMatchObject({ personaId: 'mara', captions: true, voiceInterrupt: true, cameraOn: false });
+    expect(DEFAULT_PREFS).toMatchObject({ personaId: 'mara', interfaceMode: 'video_call', captions: true, voiceInterrupt: true, cameraOn: false });
   });
 
-  test('round-trips saved preferences', () => {
+  test('round-trips saved preferences including custom UUID persona and interfaceMode', () => {
     const storage = memoryStorage();
-    const prefs = { ...DEFAULT_PREFS, personaId: 'idris' as const, captions: false, micDeviceId: 'mic-1' };
+    const customId = '11111111-1111-4111-8111-111111111111';
+    const prefs = { ...DEFAULT_PREFS, personaId: customId, interfaceMode: 'command_center' as const, captions: false, micDeviceId: 'mic-1' };
 
     const saved = savePrefs(storage, prefs);
 

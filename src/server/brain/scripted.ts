@@ -1,4 +1,4 @@
-import type { PersonaId } from '../../shared/types.ts';
+import type { BuiltInPersonaId } from '../../shared/types.ts';
 import type { Brain, BrainTurn } from './types.ts';
 
 /**
@@ -17,11 +17,11 @@ interface PersonaLines {
   reflect: string[];
 }
 
-const LINES: Readonly<Record<PersonaId, PersonaLines>> = {
+const LINES: Readonly<Record<BuiltInPersonaId, PersonaLines>> = {
   mara: {
     hello: 'Hey you. I am glad you are here. What has your day been like so far?',
     identity: 'I am Mara, an AI persona, not a person. Right now I am in demo mode, so I listen and reflect more than I answer.',
-    cannotAnswer: 'Honestly, I cannot answer that properly in demo mode. Connect a Claude model and ask me again. In the meantime, what made you curious about it?',
+    cannotAnswer: 'Honestly, I cannot answer that properly in demo mode. Connect a language model and ask me again. In the meantime, what made you curious about it?',
     tooShort: ['Go on, I am listening.', 'Say a little more about that?', 'Okay. And then what?'],
     feeling: ['That sounds like a lot to be carrying. What is the heaviest part of it?', 'I hear that. When did it start feeling that way?'],
     reflect: [
@@ -33,7 +33,7 @@ const LINES: Readonly<Record<PersonaId, PersonaLines>> = {
   idris: {
     hello: 'Hello. It is good to have you here. What would you like to spend this time on?',
     identity: 'I am Idris, an AI persona, not a person. I am in demo mode at the moment, so I reflect rather than advise.',
-    cannotAnswer: 'I cannot answer that well in demo mode. With a Claude model connected, I could. For now, tell me what sits behind the question.',
+    cannotAnswer: 'I cannot answer that well in demo mode. With a language model connected, I could. For now, tell me what sits behind the question.',
     tooShort: ['Take your time. What else is there?', 'Say more, when you are ready.', 'I am with you. Keep going.'],
     feeling: ['That is worth slowing down for. Where do you notice it most?', 'Thank you for saying that plainly. What do you need right now?'],
     reflect: [
@@ -86,8 +86,16 @@ function fillPhrase(template: string, phrase: string): string {
   return template.replace('{phrase}', phrase).replace('{Phrase}', upperFirst(phrase));
 }
 
+function linesFor(turn: Pick<BrainTurn, 'persona'>): PersonaLines {
+  if (turn.persona.id === 'mara' || turn.persona.id === 'idris') return LINES[turn.persona.id];
+  return {
+    ...LINES.mara,
+    identity: `I am ${turn.persona.name}, an AI persona, not a person. Right now I am in demo mode, so I listen and reflect more than I answer.`,
+  };
+}
+
 export function scriptedReply(turn: Pick<BrainTurn, 'persona' | 'userText' | 'history'>): string {
-  const lines = LINES[turn.persona.id];
+  const lines = linesFor(turn);
   const text = turn.userText.trim();
   const priorUserTurns = turn.history.filter((entry) => entry.role === 'user').length;
   const prefix = priorUserTurns === 0 ? `${DEMO_NOTE} ` : '';
@@ -117,7 +125,7 @@ export function createScriptedBrain(options: ScriptedBrainOptions = {}): Brain {
   const note = options.note ?? 'Demo brain: scripted replies, no language model.';
 
   return {
-    status: () => ({ provider: 'scripted', model: null, note }),
+    status: () => ({ provider: 'scripted', label: 'Demo', model: null, sees: false, destination: null, note }),
     async *reply(turn) {
       const words = scriptedReply(turn).split(' ');
       for (const [index, word] of words.entries()) {

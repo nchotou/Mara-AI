@@ -23,7 +23,13 @@ export type ApiErrorCode =
   | 'bad_origin'
   | 'too_large'
   | 'not_found'
-  | 'server_error';
+  | 'server_error'
+  | 'kill_switch_active'
+  | 'confirmation_required'
+  | 'conflict'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'quota_exceeded';
 
 export function ok<T>(c: AppContext, data: T, status: ContentfulStatusCode = 200): Response {
   const body: ApiResponse<T> = { success: true, data };

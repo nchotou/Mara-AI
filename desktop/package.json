@@ -1,0 +1,25 @@
+{
+  "name": "tandem-desktop",
+  "version": "1.0.0",
+  "description": "Windows & cross-platform Electron desktop shell for the Tandem Autonomous Agent & Avatar Platform",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.tandem.desktop",
+    "productName": "Tandem",
+    "win": {
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

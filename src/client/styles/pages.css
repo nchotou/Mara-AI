@@ -321,13 +321,24 @@ form.title-row {
   font-size: 0.95rem;
 }
 
-.howto ol {
+.howto ol,
+.howto ul {
   margin: 0 0 0.9rem;
   padding-left: 1.2rem;
 }
 
+.howto summary {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.howto[open] summary {
+  margin-bottom: 0.75rem;
+}
+
 .howto li {
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.45rem;
 }
 
 .howto p:last-child {

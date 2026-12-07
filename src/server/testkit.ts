@@ -1,15 +1,45 @@
 import type { Hono } from 'hono';
 import { parseSse } from '../shared/sse.ts';
 import type { ApiResponse, TurnEvent } from '../shared/types.ts';
+import { createAgentRepo } from './agentsRepo.ts';
+import type { AgentRepo } from './agentsRepo.ts';
 import { createApp } from './app.ts';
+import { createAuthRepo } from './auth/authRepo.ts';
+import type { AuthRepo } from './auth/authRepo.ts';
+import { createAvatarSidecarClient } from './avatars/sidecarClient.ts';
+import type { AvatarSidecarClient } from './avatars/sidecarClient.ts';
+import { createAvatarRepo } from './avatarsRepo.ts';
+import type { AvatarRepo } from './avatarsRepo.ts';
+import { createBillingRepo } from './billing/billingRepo.ts';
+import type { BillingRepo } from './billing/billingRepo.ts';
 import type { Brain, BrainTurn } from './brain/types.ts';
+import { createChannelGateway } from './channels/channelGateway.ts';
+import type { ChannelGateway } from './channels/channelGateway.ts';
+import { createChannelRepo } from './channels/channelsRepo.ts';
+import type { ChannelRepo } from './channels/channelsRepo.ts';
 import { IN_MEMORY, openDatabase } from './db.ts';
 import type { AppDeps } from './deps.ts';
 import type { AppEnv } from './http.ts';
 import { silentLogger } from './logger.ts';
+import { createMemoryRepo } from './memoryRepo.ts';
+import type { MemoryRepo } from './memoryRepo.ts';
+import { createOrchestrator } from './orchestrator/orchestrator.ts';
+import type { Orchestrator } from './orchestrator/orchestrator.ts';
 import { OWNER_COOKIE } from './owner.ts';
+import { createPacksRepo } from './packs/packsRepo.ts';
+import type { PacksRepo } from './packs/packsRepo.ts';
 import { createConversationRepo } from './repo.ts';
 import type { ConversationRepo } from './repo.ts';
+import { createSkillRepo } from './skillsRepo.ts';
+import type { SkillRepo } from './skillsRepo.ts';
+import { createToolSystem } from './tools/executor.ts';
+import type { ToolSystem } from './tools/executor.ts';
+import { createVoiceEngine } from './voice/voiceEngine.ts';
+import type { VoiceEngine } from './voice/voiceEngine.ts';
+import { createVoiceRepo } from './voice/voiceRepo.ts';
+import type { VoiceRepo } from './voice/voiceRepo.ts';
+import { createBrowserWorker } from './workers/browserWorker.ts';
+import { createOsBridge } from './workers/osBridge.ts';
 
 /** Helpers shared by the server tests. */
 
@@ -34,7 +64,7 @@ export function fakeBrain(script: ReplyScript | readonly string[] = ['Sure', ' t
         };
   return {
     turns,
-    status: () => ({ provider: 'scripted', model: null, note: 'fake' }),
+    status: () => ({ provider: 'scripted', label: 'Demo', model: null, sees: false, destination: null, note: 'fake' }),
     reply(turn) {
       turns.push(turn);
       return run(turn);
@@ -45,14 +75,96 @@ export function fakeBrain(script: ReplyScript | readonly string[] = ['Sure', ' t
 export interface Harness {
   app: Hono<AppEnv>;
   repo: ConversationRepo;
+  agents: AgentRepo;
+  memories: MemoryRepo;
+  skills: SkillRepo;
+  tools: ToolSystem;
+  avatars: AvatarRepo;
+  avatarSidecar: AvatarSidecarClient;
+  voiceProfiles: VoiceRepo;
+  voiceEngine: VoiceEngine;
+  channels: ChannelRepo;
+  channelGateway: ChannelGateway;
+  packs: PacksRepo;
+  orchestrator: Orchestrator;
+  auth: AuthRepo;
+  billing: BillingRepo;
   brain: FakeBrain;
 }
 
 export function createHarness(overrides: Partial<AppDeps> & { brain?: FakeBrain } = {}): Harness {
-  const repo = overrides.repo ?? createConversationRepo(openDatabase(IN_MEMORY));
+  const db = openDatabase(IN_MEMORY);
+  const repo = overrides.repo ?? createConversationRepo(db);
+  const agents = overrides.agents ?? createAgentRepo(db);
+  const memories = overrides.memories ?? createMemoryRepo(db);
+  const skills = overrides.skills ?? createSkillRepo(db);
+  const avatars = overrides.avatars ?? createAvatarRepo(db);
+  const avatarSidecar = overrides.avatarSidecar ?? createAvatarSidecarClient(null);
+  const voiceProfiles = overrides.voiceProfiles ?? createVoiceRepo(db);
+  const voiceEngine = overrides.voiceEngine ?? createVoiceEngine({});
+  const channels = overrides.channels ?? createChannelRepo(db);
+  const packs = overrides.packs ?? createPacksRepo(db);
+  const auth = overrides.auth ?? createAuthRepo(db);
+  const billing = overrides.billing ?? createBillingRepo(db);
+  const tools =
+    overrides.tools ??
+    createToolSystem({
+      db,
+      memories,
+      billing,
+      browser: createBrowserWorker({
+        fetchImpl: async () => new Response('<html><title>Mock Page</title><body>Mock body content</body></html>', { status: 200 }),
+        openUrlImpl: async () => {},
+      }),
+      osBridge: createOsBridge({
+        launchAppImpl: async () => {},
+      }),
+    });
   const brain = overrides.brain ?? fakeBrain();
-  const app = createApp({ logger: silentLogger, sessionMinutes: 10, ...overrides, repo, brain });
-  return { app, repo, brain };
+  const channelGateway =
+    overrides.channelGateway ?? createChannelGateway({ repo, agents, memories, skills, tools, channels, brain, logger: silentLogger });
+  const orchestrator =
+    overrides.orchestrator ?? createOrchestrator({ packs, agents, skills, tools, billing, brain, logger: silentLogger });
+  const app = createApp({
+    logger: silentLogger,
+    sessionMinutes: 10,
+    ...overrides,
+    repo,
+    agents,
+    memories,
+    skills,
+    tools,
+    avatars,
+    avatarSidecar,
+    voiceProfiles,
+    voiceEngine,
+    channels,
+    channelGateway,
+    packs,
+    orchestrator,
+    auth,
+    billing,
+    brain,
+  });
+  return {
+    app,
+    repo,
+    agents,
+    memories,
+    skills,
+    tools,
+    avatars,
+    avatarSidecar,
+    voiceProfiles,
+    voiceEngine,
+    channels,
+    channelGateway,
+    packs,
+    orchestrator,
+    auth,
+    billing,
+    brain,
+  };
 }
 
 export interface CallOptions {

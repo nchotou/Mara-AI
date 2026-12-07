@@ -52,7 +52,10 @@ describe('status', () => {
 
     const result = await call<ServerStatus>(harness.app, 'GET', '/api/status');
 
-    expect(dataOf(result)).toEqual({ brain: { provider: 'scripted', model: null, note: 'fake' }, sessionMinutes: 15 });
+    expect(dataOf(result)).toEqual({
+      brain: { provider: 'scripted', label: 'Demo', model: null, sees: false, destination: null, note: 'fake' },
+      sessionMinutes: 15,
+    });
     expect(result.response.headers.get('cache-control')).toBe('no-store');
     expect(result.response.headers.get('x-content-type-options')).toBe('nosniff');
   });

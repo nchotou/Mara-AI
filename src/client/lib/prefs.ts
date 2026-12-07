@@ -5,7 +5,8 @@ const STORAGE_KEY = 'tandem.prefs.v1';
 
 /** Each field falls back on its own, so one bad value never discards the rest. */
 const prefsSchema = z.object({
-  personaId: z.enum(['mara', 'idris']).catch(DEFAULT_PERSONA_ID),
+  personaId: z.union([z.enum(['mara', 'idris']), z.string().uuid()]).catch(DEFAULT_PERSONA_ID),
+  interfaceMode: z.enum(['video_call', 'ambient_hud', 'command_center', 'guided_wizard']).catch('video_call'),
   captions: z.boolean().catch(true),
   /** Speaking over the persona cuts them off. Works best with headphones. */
   voiceInterrupt: z.boolean().catch(true),

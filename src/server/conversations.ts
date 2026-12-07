@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { getPersona } from '../shared/personas.ts';
+import { agentToPersona, getPersona, isPersonaId } from '../shared/personas.ts';
+import type { Persona } from '../shared/personas.ts';
 import { clampTitle } from '../shared/title.ts';
 import type { ConversationDetail, TurnEvent } from '../shared/types.ts';
 import { rateLimited, tooMany } from './deps.ts';
@@ -22,6 +23,12 @@ const EVERYONE = 'everyone';
 function toDetail(repo: ConversationRepo, record: ConversationRecord, isOwner: boolean): ConversationDetail {
   const { ownerId: _ownerId, ...conversation } = record;
   return { ...conversation, messages: repo.listMessages(record.id), isOwner };
+}
+
+function resolveOwnerPersona(deps: AppDeps, ownerId: string, personaId: string): Persona | null {
+  const custom = deps.agents?.findForOwner(ownerId, personaId);
+  if (custom) return agentToPersona(custom);
+  return isPersonaId(personaId) ? getPersona(personaId) : null;
 }
 
 /**
@@ -62,7 +69,8 @@ export function conversationRoutes(deps: AppDeps, limiters: AppLimiters): Hono<A
     if (!parsed.success) return fail(c, 400, 'invalid_request');
     const ownerId = c.get('ownerId');
     if (repo.listByOwner(ownerId).length >= MAX_CONVERSATIONS_PER_OWNER) return fail(c, 409, 'full');
-    const persona = getPersona(parsed.data.personaId);
+    const persona = resolveOwnerPersona(deps, ownerId, parsed.data.personaId);
+    if (!persona) return fail(c, 400, 'invalid_request');
     const record = repo.create({ ownerId, personaId: persona.id, greeting: persona.greeting });
     return ok(c, toDetail(repo, record, true), 201);
   });
@@ -117,6 +125,9 @@ export function conversationRoutes(deps: AppDeps, limiters: AppLimiters): Hono<A
     if (conversation.status !== 'live') return fail(c, 409, 'ended');
     if (conversation.messageCount >= MAX_MESSAGES_PER_CONVERSATION) return fail(c, 409, 'full');
     if (activeTurns.has(conversation.id)) return fail(c, 409, 'busy');
+    if (deps.billing && !deps.billing.checkQuota(ownerId, 'llm_turns').allowed) {
+      return fail(c, 429, 'quota_exceeded');
+    }
     // Counted last, so only a turn that will reach the brain spends the shared budget.
     const budget = limiters.allTurns.take(EVERYONE);
     if (!budget.allowed) return tooMany(c, budget, 'over_budget');

@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { getPersona } from '../../shared/personas.ts';
 import { silentLogger } from '../logger.ts';
 import type { Logger } from '../logger.ts';
-import { createClaudeBrain, NO_CREDENTIALS, REFUSAL_LINE } from './claude.ts';
+import { createClaudeBrain, NO_CREDENTIALS } from './claude.ts';
+import { REFUSAL_LINE } from './prompt.ts';
 import { BrainBusyError, BrainUnavailableError } from './types.ts';
 import type { BrainTurn } from './types.ts';
 
@@ -59,7 +60,29 @@ describe('the Claude brain', () => {
     const brain = brainWith({ texts: ['Good ', 'to see you.'] });
 
     expect(await collect(brain.reply(turnFor()))).toBe('Good to see you.');
-    expect(brain.status()).toMatchObject({ provider: 'claude', model: 'claude-opus-5-5' });
+    expect(brain.status()).toEqual({
+      provider: 'claude',
+      label: 'Claude',
+      model: 'claude-opus-5-5',
+      sees: true,
+      destination: 'Anthropic’s API',
+      note: 'Replies come from claude-opus-5-5.',
+    });
+  });
+
+  test('passes the camera frame on, unless sight is switched off', async () => {
+    const frame = { mediaType: 'image/jpeg' as const, data: 'QUJD' };
+    const seen: SentRequest[] = [];
+    const unseen: SentRequest[] = [];
+    const sighted = createClaudeBrain({ model: 'claude-opus-5-5', logger: silentLogger, createClient: () => fakeClient({ texts: ['Hi'] }, seen) });
+    const blind = createClaudeBrain({ model: 'claude-opus-5-5', sees: false, logger: silentLogger, createClient: () => fakeClient({ texts: ['Hi'] }, unseen) });
+
+    await collect(sighted.reply({ ...turnFor(), frame }));
+    await collect(blind.reply({ ...turnFor(), frame }));
+
+    expect(JSON.stringify(seen[0]?.params.messages)).toContain('QUJD');
+    expect(JSON.stringify(unseen[0]?.params.messages)).not.toContain('QUJD');
+    expect(blind.status().sees).toBe(false);
   });
 
   test('asks the configured model for a quick reply, with a fallback model behind it', async () => {
@@ -163,5 +186,14 @@ describe('the Claude brain', () => {
     await collect(brain.reply(turnFor()));
 
     expect(built).toBe(1);
+  });
+
+  test('translates expired WorkloadIdentityError credentials into BrainUnavailableError for auto-fallback', async () => {
+    const expired = new Error('Access token has expired and no refresh is available');
+    expired.name = 'WorkloadIdentityError';
+    const brain = brainWith({ failWith: expired });
+
+    const failure = await collect(brain.reply(turnFor())).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BrainUnavailableError);
   });
 });

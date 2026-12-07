@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import { getPersona } from '../../shared/personas.ts';
-import type { ConversationDetail } from '../../shared/types.ts';
+import { builtInAgents, resolvePersonaOrFallback } from '../../shared/personas.ts';
+import type { Persona } from '../../shared/personas.ts';
+import type { AgentProfile, ConversationDetail } from '../../shared/types.ts';
 import type { CallEndedState } from '../call/ui/CallScreen.tsx';
 import { ErrorNote, LoadingNote } from '../components/bits.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -22,11 +23,11 @@ function readEndedState(value: unknown): CallEndedState | null {
 
 interface EndedBannerProps {
   conversation: ConversationDetail;
+  persona: Persona;
   ended: CallEndedState;
 }
 
-function EndedBanner({ conversation, ended }: EndedBannerProps) {
-  const persona = getPersona(conversation.personaId);
+function EndedBanner({ conversation, persona, ended }: EndedBannerProps) {
   const length = conversation.endedAt ? ` after ${formatDuration(conversation.endedAt - conversation.createdAt)}` : '';
   const bannerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -47,19 +48,20 @@ function EndedBanner({ conversation, ended }: EndedBannerProps) {
 
 interface TranscriptViewProps {
   conversation: ConversationDetail;
+  agents: readonly AgentProfile[];
   ended: CallEndedState | null;
   onChanged: (conversation: ConversationDetail) => void;
 }
 
-function TranscriptView({ conversation, ended, onChanged }: TranscriptViewProps) {
+function TranscriptView({ conversation, agents, ended, onChanged }: TranscriptViewProps) {
   const navigate = useNavigate();
-  const persona = getPersona(conversation.personaId);
+  const persona = resolvePersonaOrFallback(conversation.personaId, agents);
   const [titleError, setTitleError] = useState<string | null>(null);
   const live = conversation.status === 'live';
 
   return (
     <article className="page--narrow" style={personaStyle(persona)}>
-      {ended && <EndedBanner conversation={conversation} ended={ended} />}
+      {ended && <EndedBanner conversation={conversation} persona={persona} ended={ended} />}
       <TitleEditor conversation={conversation} onSaved={onChanged} onError={setTitleError} />
       {titleError && <ErrorNote code={titleError} />}
       <p className="transcript-meta">
@@ -100,6 +102,8 @@ export function TranscriptPage() {
     // Runs once on arrival; later changes of location are not this effect's business.
   }, []);
   const { state, reload, setData } = useLoad(() => api.getConversation(id), id);
+  const agentsLoad = useLoad(() => api.listAgents(), 'agents');
+  const agents = agentsLoad.state.status === 'ready' ? agentsLoad.state.data : builtInAgents();
   useTitle(state.status === 'ready' ? state.data.title : 'Conversation');
 
   if (state.status === 'loading') return <LoadingNote label="Opening the conversation…" />;
@@ -107,5 +111,5 @@ export function TranscriptPage() {
     if (state.code === 'not_shared') return <Navigate to={paths.unshared(id)} replace />;
     return <ErrorNote code={state.code} onRetry={reload} />;
   }
-  return <TranscriptView conversation={state.data} ended={ended} onChanged={setData} />;
+  return <TranscriptView conversation={state.data} agents={agents} ended={ended} onChanged={setData} />;
 }

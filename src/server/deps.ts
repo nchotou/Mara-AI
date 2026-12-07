@@ -1,10 +1,24 @@
 import type { MiddlewareHandler } from 'hono';
+import type { AgentRepo } from './agentsRepo.ts';
+import type { AuthRepo } from './auth/authRepo.ts';
+import type { AvatarSidecarClient } from './avatars/sidecarClient.ts';
+import type { AvatarRepo } from './avatarsRepo.ts';
+import type { BillingRepo } from './billing/billingRepo.ts';
 import type { Brain } from './brain/types.ts';
+import type { ChannelGateway } from './channels/channelGateway.ts';
+import type { ChannelRepo } from './channels/channelsRepo.ts';
 import { clientAddress, fail } from './http.ts';
 import type { AppContext, AppEnv } from './http.ts';
 import type { Logger } from './logger.ts';
+import type { MemoryRepo } from './memoryRepo.ts';
+import type { Orchestrator } from './orchestrator/orchestrator.ts';
+import type { PacksRepo } from './packs/packsRepo.ts';
 import type { RateDecision, RateLimiter } from './rateLimit.ts';
 import type { ConversationRepo } from './repo.ts';
+import type { SkillRepo } from './skillsRepo.ts';
+import type { ToolSystem } from './tools/executor.ts';
+import type { VoiceEngine } from './voice/voiceEngine.ts';
+import type { VoiceRepo } from './voice/voiceRepo.ts';
 
 export interface AppLimiters {
   /** Every API request. */
@@ -19,6 +33,22 @@ export interface AppLimiters {
 
 export interface AppDeps {
   repo: ConversationRepo;
+  agents?: AgentRepo;
+  memories?: MemoryRepo;
+  skills?: SkillRepo;
+  tools?: ToolSystem;
+  avatars?: AvatarRepo;
+  avatarSidecar?: AvatarSidecarClient;
+  voiceProfiles?: VoiceRepo;
+  voiceEngine?: VoiceEngine;
+  channels?: ChannelRepo;
+  channelGateway?: ChannelGateway;
+  packs?: PacksRepo;
+  orchestrator?: Orchestrator;
+  auth?: AuthRepo;
+  billing?: BillingRepo;
+  stripeSecretKey?: string;
+  stripeWebhookSecret?: string;
   brain: Brain;
   logger: Logger;
   sessionMinutes: number;

@@ -8,6 +8,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/pages.css';
 import './styles/call.css';
+import './styles/workspace.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Tandem could not find its #root element.');

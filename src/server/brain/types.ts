@@ -13,6 +13,8 @@ export interface BrainTurn {
   history: readonly HistoryTurn[];
   userText: string;
   frame?: CameraFrame;
+  /** Optional dynamic context (retrieved memories & active skill instructions). */
+  contextPrompt?: string;
   signal: AbortSignal;
 }
 

@@ -1,6 +1,11 @@
 /** Every in-app path is built here so links and route patterns cannot drift apart. */
 export const paths = {
   home: '/',
+  agents: '/agents',
+  channels: '/channels',
+  packs: '/packs',
+  billing: '/billing',
+  wizard: '/wizard',
   conversations: '/conversations',
   settings: '/settings',
   conversation: (id: string): string => `/conversations/${encodeURIComponent(id)}`,

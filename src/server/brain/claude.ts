@@ -1,19 +1,20 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describeError } from '../logger.ts';
 import type { Logger } from '../logger.ts';
-import { buildMessages, buildSystemPrompt, supportsServerFallback } from './prompt.ts';
+import { buildMessages, buildSystemPrompt, REFUSAL_LINE, supportsServerFallback } from './prompt.ts';
 import { BrainBusyError, BrainUnavailableError } from './types.ts';
 import type { Brain, BrainTurn } from './types.ts';
 
 /** Room for a spoken reply plus the model's brief thinking. */
 const MAX_TOKENS = 4000;
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
-export const REFUSAL_LINE = "I'd rather not get into that one. What else is on your mind?";
 /** These messages can reach the settings page, so they never repeat what the SDK said. */
 export const NO_CREDENTIALS = 'No Claude credentials were found.';
 
 export interface ClaudeBrainOptions {
   model: string;
+  /** Whether camera frames are passed on. On unless switched off. */
+  sees?: boolean;
   logger: Logger;
   /** Injected so tests never build a real API client. */
   createClient?: () => Anthropic;
@@ -21,8 +22,12 @@ export interface ClaudeBrainOptions {
 
 /** Maps SDK errors onto the two cases the caller handles differently. */
 function translateError(error: unknown): unknown {
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-    return new BrainUnavailableError('Claude rejected the configured credentials.');
+  if (
+    error instanceof Anthropic.AuthenticationError ||
+    error instanceof Anthropic.PermissionDeniedError ||
+    (error instanceof Error && error.name === 'WorkloadIdentityError')
+  ) {
+    return new BrainUnavailableError('Claude rejected or expired the configured credentials.');
   }
   if (error instanceof Anthropic.RateLimitError) {
     return new BrainBusyError('Claude is rate limiting this account.');
@@ -36,7 +41,7 @@ function translateError(error: unknown): unknown {
   return error;
 }
 
-export function createClaudeBrain({ model, logger, createClient = () => new Anthropic() }: ClaudeBrainOptions): Brain {
+export function createClaudeBrain({ model, sees = true, logger, createClient = () => new Anthropic() }: ClaudeBrainOptions): Brain {
   // The SDK resolves credentials itself: ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN,
   // or an `ant auth login` profile.
   let client: Anthropic | undefined;
@@ -52,7 +57,7 @@ export function createClaudeBrain({ model, logger, createClient = () => new Anth
   const useFallback = supportsServerFallback(model);
 
   return {
-    status: () => ({ provider: 'claude', model, note: `Replies come from ${model}.` }),
+    status: () => ({ provider: 'claude', label: 'Claude', model, sees, destination: 'Anthropic’s API', note: `Replies come from ${model}.` }),
 
     async *reply(turn: BrainTurn) {
       let spoke = false;
@@ -64,8 +69,8 @@ export function createClaudeBrain({ model, logger, createClient = () => new Anth
             // Low effort keeps time-to-first-word short; replies are a few sentences.
             output_config: { effort: 'low' },
             cache_control: { type: 'ephemeral' },
-            system: buildSystemPrompt(turn.persona),
-            messages: buildMessages(turn.history, turn.userText, turn.frame),
+            system: buildSystemPrompt(turn.persona, turn.contextPrompt),
+            messages: buildMessages(turn.history, turn.userText, sees ? turn.frame : undefined),
             // If a safety classifier declines, the API retries on a fallback model in the same call.
             ...(useFallback ? { betas: [FALLBACK_BETA], fallbacks: 'default' as const } : {}),
           },

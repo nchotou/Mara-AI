@@ -1,7 +1,7 @@
 import { isInterruption, isLikelyEcho } from '../../shared/echo.ts';
 import type { Persona } from '../../shared/personas.ts';
 import { flushSpeakable } from '../../shared/sentences.ts';
-import type { CameraFrame, ConversationDetail, InterruptedTurn, TurnRequest } from '../../shared/types.ts';
+import type { CameraFrame, ConversationDetail, InterruptedTurn, ToolExecutionRecord, TurnRequest } from '../../shared/types.ts';
 import type { MouthShape } from '../../shared/visemes.ts';
 import type { Api } from '../lib/api.ts';
 import type { RecognizerFactory, SpeakerFactory } from './ports.ts';
@@ -38,6 +38,7 @@ export interface EngineDeps {
   cameraOn: boolean;
   /** Whether speaking over the persona cuts them off. */
   voiceInterrupt: boolean;
+  onToolEvent?: (execution: ToolExecutionRecord) => void;
   newId?: () => string;
 }
 
@@ -163,6 +164,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine {
         dispatch({ type: 'user_saved', localId, message });
       },
       onDelta: (delta) => dispatch({ type: 'reply_delta', text: delta }),
+      onToolEvent: (execution) => deps.onToolEvent?.(execution),
       onSentence: say,
       onReplySaved: (message) => dispatch({ type: 'reply_saved', message }),
       onFailed: (error) => dispatch({ type: 'turn_failed', error }),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Persona } from '../../shared/personas.ts';
-import type { ConversationDetail } from '../../shared/types.ts';
+import type { ConversationDetail, ToolExecutionRecord } from '../../shared/types.ts';
 import { captureFrame } from '../call/adapters/media.ts';
 import { createBrowserRecognizer } from '../call/adapters/recognizer.ts';
 import { createBrowserSpeaker } from '../call/adapters/speaker.ts';
@@ -19,6 +19,7 @@ export interface CallSetup {
   voiceInterrupt: boolean;
   /** Only a brain that can see is sent camera frames. */
   sendFrames: boolean;
+  onToolEvent?: (execution: ToolExecutionRecord) => void;
   videoRef: RefObject<HTMLVideoElement | null>;
 }
 
@@ -52,6 +53,7 @@ export function useCallEngine(setup: CallSetup): LiveCall {
       micMuted: options.micMuted,
       cameraOn: options.cameraOn,
       voiceInterrupt: options.voiceInterrupt,
+      onToolEvent: options.onToolEvent,
     });
     // A call opened while offline should say so from the start, not at the next change.
     engine.setOnline(navigator.onLine);

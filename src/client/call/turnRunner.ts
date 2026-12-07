@@ -1,5 +1,5 @@
 import { flushSpeakable, splitSpeakable } from '../../shared/sentences.ts';
-import type { Message, TurnEvent, TurnRequest } from '../../shared/types.ts';
+import type { Message, ToolExecutionRecord, TurnEvent, TurnRequest } from '../../shared/types.ts';
 import { ApiError } from '../lib/api.ts';
 import type { TurnStreamOptions } from '../lib/api.ts';
 
@@ -15,6 +15,7 @@ export const BUSY_RETRIES = 12;
 export interface TurnHandlers {
   onUserSaved(message: Message): void;
   onDelta(text: string): void;
+  onToolEvent?(execution: ToolExecutionRecord): void;
   /** A complete, speakable piece of the reply. */
   onSentence(sentence: string): void;
   onReplySaved(message: Message): void;
@@ -57,6 +58,7 @@ export function createTurnRunner(streamTurn: StreamTurn): TurnRunner {
     const onEvent = (event: TurnEvent): void => {
       if (current !== controller) return;
       if (event.type === 'user') return handlers.onUserSaved(event.message);
+      if (event.type === 'tool_event') return handlers.onToolEvent?.(event.execution);
       if (event.type === 'delta') {
         handlers.onDelta(event.text);
         const { sentences, rest } = splitSpeakable(unspoken + event.text);

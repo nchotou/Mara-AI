@@ -40,6 +40,12 @@ const ERROR_COPY: ReadonlyMap<string, string> = new Map(Object.entries({
   busy: 'Still finishing the last reply. Try again in a moment.',
   reply_failed: 'The reply didn’t come through. Say that again?',
   no_reply: 'The reply didn’t come through. Say that again?',
+  unauthorized: 'Those credentials did not match an account.',
+  forbidden: 'Your workspace role does not allow that action.',
+  quota_exceeded: 'Monthly plan quota reached. Upgrade your plan in Workspace & Billing to continue.',
+  kill_switch_active: 'Emergency kill switch is active. Reset it before resuming autonomous actions.',
+  confirmation_required: 'Type CONFIRM to approve this Tier 3 critical action.',
+  conflict: 'That record already exists or is no longer pending.',
 }));
 
 const GENERIC_ERROR = 'Something went wrong on our side. Try again.';
