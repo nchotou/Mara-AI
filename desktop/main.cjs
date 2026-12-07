@@ -2,6 +2,8 @@ const { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Tray } =
 const path = require('node:path');
 
 const SERVER_URL = process.env.TANDEM_DESKTOP_URL || 'http://127.0.0.1:5180';
+const ICON_ICO = path.join(__dirname, 'assets', 'icon.ico');
+const ICON_PNG = path.join(__dirname, 'assets', 'icon.png');
 
 let mainWindow = null;
 let hudWindow = null;
@@ -26,6 +28,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'Tandem — Autonomous Avatar & Computer-Use Workspace',
+    icon: ICON_PNG,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -52,6 +55,7 @@ function toggleAmbientHud() {
     frame: true,
     resizable: true,
     title: 'Tandem Ambient HUD',
+    icon: ICON_PNG,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -66,8 +70,8 @@ function toggleAmbientHud() {
 }
 
 function setupTray() {
-  const icon = nativeImage.createEmpty();
-  tray = new Tray(icon);
+  const icon = nativeImage.createFromPath(ICON_ICO);
+  tray = new Tray(icon.isEmpty() ? nativeImage.createFromPath(ICON_PNG) : icon);
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Open Tandem Workspace',

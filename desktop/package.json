@@ -10,8 +10,11 @@
   "build": {
     "appId": "com.tandem.desktop",
     "productName": "Tandem",
+    "icon": "assets/icon.ico",
+    "files": ["main.cjs", "preload.cjs", "assets/**/*"],
     "win": {
-      "target": ["nsis"]
+      "target": ["nsis"],
+      "icon": "assets/icon.ico"
     },
     "nsis": {
       "oneClick": false,
