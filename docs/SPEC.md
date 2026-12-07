@@ -40,7 +40,7 @@ streams text, so it runs on one machine with no media server.
 | Live call | Animated lip-synced face, continuous speech recognition, streamed replies spoken sentence by sentence, voice barge-in with echo rejection, typed fallback |
 | Awareness | Mic mute, camera toggle, live captions, transcript panel, "can't hear you", connection-lost, session countdown with extend |
 | After the call | Transcript page, history, rename, delete, share by link, "not shared" page |
-| Brain | Claude (`claude-opus-5-5`, streaming, low effort) when credentials exist; a built-in scripted persona otherwise, so it works with zero setup |
+| Brain | Claude (`claude-opus-5-5`, streaming, low effort) when credentials exist; a built-in scripted persona otherwise, so it works with zero setup. By setting: ChatGPT through OpenAI's API, or Cursor, Antigravity and anything else behind an OmniRoute gateway, all over the OpenAI chat protocol |
 | Identity | Anonymous owner cookie. No accounts in this version |
 
 Out of scope for v1: accounts, age verification, capacity queue, booking, server-rendered
@@ -54,7 +54,8 @@ Browser (React + Vite)                          Node server (Hono)
   call engine                                     /api/conversations  (CRUD, share)
     recognizer (Web Speech) ── text ───────────►  /api/conversations/:id/turns ─► brain
     call reducer (pure)        ◄── SSE deltas ──                                  ├ claude
-    sentence chunker ─► speaker (speechSynthesis)                                 └ scripted
+    sentence chunker ─► speaker (speechSynthesis)                                 ├ chat (OpenAI, OmniRoute)
+                                                                                  └ scripted
     mouth driver ─► <AvatarFace> (SVG, rAF)       node:sqlite  (conversations, messages)
 ```
 
