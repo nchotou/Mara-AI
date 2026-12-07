@@ -16,6 +16,7 @@ describe('loadConfig', () => {
       model: null,
       vision: null,
       reasoningEffort: null,
+      localBaseUrl: 'http://127.0.0.1:11434/v1',
       sessionMinutes: 10,
       turnsPerHour: 600,
     });
@@ -65,8 +66,8 @@ describe('loadConfig', () => {
     expect(loadConfig({ TANDEM_BRAIN: ` ${mode.toUpperCase()} ` }).brainMode).toBe(mode);
   });
 
-  test('offers ChatGPT, Cursor, Antigravity and OmniRoute beside Claude and the demo', () => {
-    expect([...BRAIN_MODES]).toEqual(['auto', 'claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute', 'scripted']);
+  test('offers ChatGPT, Cursor, Antigravity, OmniRoute and a local model beside Claude and the demo', () => {
+    expect([...BRAIN_MODES]).toEqual(['auto', 'claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute', 'local', 'scripted']);
   });
 
   test.each([
@@ -97,7 +98,7 @@ describe('loadConfig', () => {
     [{ PORT: 'abc' }, /PORT must be a whole number/],
     [{ TANDEM_SESSION_MINUTES: '500' }, /TANDEM_SESSION_MINUTES/],
     [{ TANDEM_TURNS_PER_HOUR: '0' }, /TANDEM_TURNS_PER_HOUR/],
-    [{ TANDEM_BRAIN: 'gpt' }, /TANDEM_BRAIN must be auto, claude, chatgpt, cursor, antigravity, omniroute, or scripted/],
+    [{ TANDEM_BRAIN: 'gpt' }, /TANDEM_BRAIN must be auto, claude, chatgpt, cursor, antigravity, omniroute, local, or scripted/],
     [{ TANDEM_VISION: 'maybe' }, /TANDEM_VISION must be on or off/],
     [{ TANDEM_REASONING_EFFORT: 'extreme' }, /TANDEM_REASONING_EFFORT must be none, minimal, low, medium, high, xhigh, max, or off/],
   ])('rejects %o with a message that names the setting', (env, message) => {

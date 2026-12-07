@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { describeError } from '../logger.ts';
 import type { Logger } from '../logger.ts';
 import { buildChatMessages, REFUSAL_LINE } from './prompt.ts';
-import { OPENAI_BASE_URL } from './providers.ts';
+import { MAX_COMPLETION_TOKENS, OPENAI_BASE_URL } from './providers.ts';
 import type { ChatEndpoint } from './providers.ts';
 import { BrainBusyError, BrainUnavailableError } from './types.ts';
 import type { Brain, BrainTurn } from './types.ts';
@@ -14,8 +14,6 @@ import type { Brain, BrainTurn } from './types.ts';
  */
 
 /** Room for a spoken reply plus whatever reasoning the model does first. */
-const MAX_COMPLETION_TOKENS = 4000;
-/** A live call should hear about a stuck request, not wait out the SDK's ten minutes. */
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_RETRIES = 1;
 const OUT_OF_CREDIT = 'insufficient_quota';
@@ -103,7 +101,7 @@ export function createChatBrain({ endpoint, logger, createClient = createChatCli
     // A frame is dropped here, not just in the browser, for a brain that is not set up to see.
     messages: buildChatMessages(turn.persona, turn.history, turn.userText, sees ? turn.frame : undefined, turn.contextPrompt),
     stream: true,
-    max_completion_tokens: MAX_COMPLETION_TOKENS,
+    max_completion_tokens: endpoint.maxCompletionTokens,
     ...(reasoningEffort === null ? {} : { reasoning_effort: reasoningEffort }),
   });
 

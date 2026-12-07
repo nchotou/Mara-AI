@@ -339,7 +339,7 @@ export interface ConversationDetail extends Conversation {
   isOwner: boolean;
 }
 
-export type BrainProvider = 'claude' | 'chatgpt' | 'cursor' | 'antigravity' | 'omniroute' | 'scripted';
+export type BrainProvider = 'claude' | 'chatgpt' | 'cursor' | 'antigravity' | 'omniroute' | 'local' | 'scripted';
 
 export interface BrainStatus {
   provider: BrainProvider;
@@ -356,6 +356,29 @@ export interface BrainStatus {
 export interface ServerStatus {
   brain: BrainStatus;
   sessionMinutes: number;
+}
+
+/** One model a local runtime already has on disk. */
+export interface LocalModelInfo {
+  /** The id to put in TANDEM_MODEL. */
+  id: string;
+  /** What to show a person: the id, plus size when the runtime reports one. */
+  label: string;
+  parameterSize: string | null;
+  sizeBytes: number | null;
+}
+
+/** What a probe of the local runtimes on this machine found. */
+export interface LocalModelsReport {
+  /** True when something answered at the configured address. */
+  reachable: boolean;
+  /** Which protocol answered: Ollama's own API, or an OpenAI-style /v1/models. */
+  kind: 'ollama' | 'openai_compatible' | 'none';
+  /** The address that was probed. */
+  endpoint: string;
+  models: LocalModelInfo[];
+  /** Why nothing answered, or what to do next. */
+  note: string;
 }
 
 export interface CameraFrame {

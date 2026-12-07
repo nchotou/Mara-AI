@@ -1,4 +1,4 @@
-import { parseSwitch } from '../config.ts';
+import { DEFAULT_LOCAL_BASE_URL, parseSwitch } from '../config.ts';
 import type { ChatBrainMode, ReasoningEffort, ReasoningSetting } from '../config.ts';
 
 /**
@@ -18,6 +18,9 @@ export const DEFAULT_CHAT_MODELS = {
   antigravity: 'antigravity/gemini-3.8-flash-low',
   omniroute: 'auto',
 } as const;
+
+/** A model that is already on disk, so a local brain works without any setting. */
+export const DEFAULT_LOCAL_MODEL = 'qwen3.5:4b';
 
 /** Low effort keeps time-to-first-word short; replies are a few sentences. */
 const OPENAI_REASONING_EFFORT: ReasoningEffort = 'low';
@@ -47,6 +50,8 @@ export interface ChatEndpoint {
   /** Whether camera frames are passed on. */
   sees: boolean;
   reasoningEffort: ReasoningEffort | null;
+  /** Room for a reply plus whatever reasoning the model does first. */
+  maxCompletionTokens: number;
   /** What to check when this route stops working. */
   setupHint: string;
 }
@@ -58,14 +63,20 @@ interface GatewayRoute {
   prefix: string | null;
 }
 
-const GATEWAY_ROUTES: Readonly<Record<ChatBrainMode, GatewayRoute>> = {
+const GATEWAY_ROUTES: Readonly<Record<Exclude<ChatBrainMode, 'local'>, GatewayRoute>> = {
   chatgpt: { label: 'ChatGPT via OmniRoute', defaultModel: DEFAULT_CHAT_MODELS.chatgptViaOmniRoute, prefix: 'cx' },
   cursor: { label: 'Cursor via OmniRoute', defaultModel: DEFAULT_CHAT_MODELS.cursor, prefix: 'cu' },
   antigravity: { label: 'Antigravity via OmniRoute', defaultModel: DEFAULT_CHAT_MODELS.antigravity, prefix: 'antigravity' },
   omniroute: { label: 'OmniRoute', defaultModel: DEFAULT_CHAT_MODELS.omniroute, prefix: null },
 };
 
+/** Room for a spoken reply plus whatever reasoning the model does first. */
+export const MAX_COMPLETION_TOKENS = 4000;
+/** A local runtime bills nothing per token, and a thinking model spends most of its budget before it speaks. */
+const LOCAL_MAX_COMPLETION_TOKENS = 16_000;
 const OPERATORS_CHOICE = 'chosen by whoever runs this Tandem server';
+/** A local runtime takes no key; the SDK still wants a non-empty string. */
+const LOCAL_PLACEHOLDER_KEY = 'local-runtime';
 const GATEWAY_HINT = 'Check that OmniRoute is running and that OMNIROUTE_API_KEY and TANDEM_MODEL are right. Restart Tandem after changing a setting.';
 const OPENAI_HINT = 'Check OPENAI_API_KEY and TANDEM_MODEL, then restart the server.';
 
@@ -84,7 +95,11 @@ function crossesNetworkUnencrypted(url: URL): boolean {
  * takes. The errors never repeat the value, which could hold a password
  * someone pasted into the address.
  */
-function parseBaseUrl(name: 'OPENAI_BASE_URL' | 'OMNIROUTE_BASE_URL', fallback: string, env: NodeJS.ProcessEnv): string {
+function parseBaseUrl(
+  name: 'OPENAI_BASE_URL' | 'OMNIROUTE_BASE_URL' | 'TANDEM_LOCAL_BASE_URL',
+  fallback: string,
+  env: NodeJS.ProcessEnv,
+): string {
   const value = env[name]?.trim() || fallback;
   const invalid = new Error(`${name} must be an http or https address with no user name, password, or query, such as ${fallback}.`);
   let url: URL;
@@ -130,11 +145,17 @@ function openAiEndpoint(apiKey: string, settings: ChatSettings, env: NodeJS.Proc
     // Another service may not take images or know the reasoning setting, so neither is assumed.
     sees: settings.vision ?? isOpenAi,
     reasoningEffort: resolveEffort(settings.reasoningEffort, isOpenAi ? OPENAI_REASONING_EFFORT : null),
+    maxCompletionTokens: MAX_COMPLETION_TOKENS,
     setupHint: OPENAI_HINT,
   };
 }
 
-function gatewayEndpoint(mode: ChatBrainMode, apiKey: string, settings: ChatSettings, env: NodeJS.ProcessEnv): ChatEndpoint {
+function gatewayEndpoint(
+  mode: Exclude<ChatBrainMode, 'local'>,
+  apiKey: string,
+  settings: ChatSettings,
+  env: NodeJS.ProcessEnv,
+): ChatEndpoint {
   const baseUrl = parseBaseUrl('OMNIROUTE_BASE_URL', OMNIROUTE_BASE_URL, env);
   const route = GATEWAY_ROUTES[mode];
   return {
@@ -147,7 +168,32 @@ function gatewayEndpoint(mode: ChatBrainMode, apiKey: string, settings: ChatSett
     // Which model ends up answering is the gateway's choice, so frames stay home unless asked for.
     sees: settings.vision ?? false,
     reasoningEffort: resolveEffort(settings.reasoningEffort, null),
+    maxCompletionTokens: MAX_COMPLETION_TOKENS,
     setupHint: GATEWAY_HINT,
+  };
+}
+
+/**
+ * A model already installed on this machine. It needs no key: the runtime is
+ * reached over loopback, so the words never leave the computer.
+ */
+function localEndpoint(settings: ChatSettings, env: NodeJS.ProcessEnv): ChatEndpoint {
+  const baseUrl = parseBaseUrl('TANDEM_LOCAL_BASE_URL', DEFAULT_LOCAL_BASE_URL, env);
+  const model = settings.model ?? DEFAULT_LOCAL_MODEL;
+  return {
+    provider: 'local',
+    label: 'Local model',
+    destination: 'a model running on this computer',
+    baseUrl,
+    // Ollama and the other local runtimes ignore the header, but the SDK insists on one.
+    apiKey: LOCAL_PLACEHOLDER_KEY,
+    model,
+    // A local runtime may hold a vision model, but which one is loaded is not knowable here.
+    sees: settings.vision ?? false,
+    // A thinking model spends its whole budget before it speaks, so a local reply starts with reasoning off.
+    reasoningEffort: resolveEffort(settings.reasoningEffort, 'none'),
+    maxCompletionTokens: LOCAL_MAX_COMPLETION_TOKENS,
+    setupHint: `Start the local runtime (Ollama serves ${DEFAULT_LOCAL_BASE_URL}) and check TANDEM_MODEL names a model it has.`,
   };
 }
 
@@ -169,6 +215,7 @@ function missingKey(mode: ChatBrainMode): Error {
  */
 export function resolveChatEndpoint(mode: ChatBrainMode, settings: ChatSettings, env: NodeJS.ProcessEnv): ChatEndpoint {
   const chosen: ChatSettings = { ...settings, model: settings.model?.trim() || null };
+  if (mode === 'local') return localEndpoint(chosen, env);
   const openAiKey = mode === 'chatgpt' ? readSecret(env.OPENAI_API_KEY) : null;
   if (openAiKey !== null) return openAiEndpoint(openAiKey, chosen, env);
   const gatewayKey = readSecret(env.OMNIROUTE_API_KEY);

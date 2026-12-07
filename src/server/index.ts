@@ -138,6 +138,7 @@ async function main(): Promise<void> {
     avatars,
     avatarSidecar,
     voiceProfiles,
+    localBaseUrl: config.localBaseUrl,
     voiceEngine,
     channels,
     channelGateway,

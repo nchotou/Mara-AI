@@ -89,8 +89,8 @@ describe('the privacy notes', () => {
 });
 
 describe('the list of brains that can be connected', () => {
-  test('covers Claude, ChatGPT, Cursor, Antigravity and OmniRoute, each with its setting', () => {
-    expect(BRAIN_OPTIONS.map((option) => option.mode)).toEqual(['claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute']);
+  test('covers Claude, ChatGPT, Cursor, Antigravity, OmniRoute and a local model, each with its setting', () => {
+    expect(BRAIN_OPTIONS.map((option) => option.mode)).toEqual(['claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute', 'local']);
     expect(BRAIN_OPTIONS.every((option) => option.name !== '' && option.needs !== '')).toBe(true);
   });
 

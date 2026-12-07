@@ -57,6 +57,7 @@ const ENDPOINT: ChatEndpoint = {
   model: 'gpt-6.2-sol',
   sees: true,
   reasoningEffort: 'low',
+  maxCompletionTokens: 4000,
   setupHint: 'Check OPENAI_API_KEY and TANDEM_MODEL, then restart the server.',
 };
 

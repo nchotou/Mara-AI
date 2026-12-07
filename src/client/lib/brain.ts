@@ -51,4 +51,9 @@ export const BRAIN_OPTIONS: readonly BrainOption[] = [
   { mode: 'cursor', name: 'Cursor', needs: 'Reached through OmniRoute: connect Cursor there, then set OMNIROUTE_API_KEY.' },
   { mode: 'antigravity', name: 'Antigravity', needs: 'Reached through OmniRoute: connect Antigravity there, then set OMNIROUTE_API_KEY.' },
   { mode: 'omniroute', name: 'OmniRoute', needs: 'Set OMNIROUTE_API_KEY. The gateway picks the model unless TANDEM_MODEL names one.' },
+  {
+    mode: 'local',
+    name: 'Local model',
+    needs: 'Start Ollama (or LM Studio, llama.cpp, vLLM, LocalAI) on this computer, then set TANDEM_BRAIN=local and TANDEM_MODEL to one of its models. No key and nothing leaves the machine.',
+  },
 ];

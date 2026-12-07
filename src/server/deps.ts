@@ -52,6 +52,8 @@ export interface AppDeps {
   brain: Brain;
   logger: Logger;
   sessionMinutes: number;
+  /** Where a local runtime listens, so the console can list its installed models. */
+  localBaseUrl?: string;
   /** Size of the shared hourly budget behind `limiters.allTurns`. */
   turnsPerHour?: number;
   limiters?: Partial<AppLimiters>;

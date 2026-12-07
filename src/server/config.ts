@@ -1,5 +1,5 @@
 /** `auto` is Claude when its credentials exist, and the scripted demo otherwise. */
-export const BRAIN_MODES = ['auto', 'claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute', 'scripted'] as const;
+export const BRAIN_MODES = ['auto', 'claude', 'chatgpt', 'cursor', 'antigravity', 'omniroute', 'local', 'scripted'] as const;
 export type BrainMode = (typeof BRAIN_MODES)[number];
 /** The brains reached over an OpenAI-style chat API. */
 export type ChatBrainMode = Exclude<BrainMode, 'auto' | 'claude' | 'scripted'>;
@@ -22,12 +22,16 @@ export interface ServerConfig {
   vision: boolean | null;
   /** For the OpenAI-style brains. Null leaves it to the brain's own default. */
   reasoningEffort: ReasoningSetting | null;
+  /** Where a local runtime listens. Ollama's OpenAI-compatible endpoint unless told otherwise. */
+  localBaseUrl: string;
   sessionMinutes: number;
   /** Ceiling on replies per hour across every caller, so a flood cannot run up a model bill. */
   turnsPerHour: number;
 }
 
 export const DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';
+/** Ollama serves an OpenAI-compatible API under /v1 on this port. */
+export const DEFAULT_LOCAL_BASE_URL = 'http://127.0.0.1:11434/v1';
 const DEFAULT_PORT = 5180;
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_SESSION_MINUTES = 10;
@@ -95,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, argv: readonly string[] = [])
     model: env.TANDEM_MODEL?.trim() || null,
     vision: parseSwitch(env.TANDEM_VISION, 'TANDEM_VISION'),
     reasoningEffort: parseChoice(env.TANDEM_REASONING_EFFORT, REASONING_SETTINGS, 'TANDEM_REASONING_EFFORT'),
+    localBaseUrl: env.TANDEM_LOCAL_BASE_URL?.trim() || DEFAULT_LOCAL_BASE_URL,
     sessionMinutes: parseIntInRange(
       env.TANDEM_SESSION_MINUTES,
       DEFAULT_SESSION_MINUTES,
