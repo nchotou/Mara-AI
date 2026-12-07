@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+data
+.env
+.env.*
+!.env.example
+*.log
+.git
+.github
+desktop
+sidecars
+docs
+*.md
+launch-tandem.cmd
