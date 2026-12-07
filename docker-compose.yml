@@ -1,0 +1,33 @@
+services:
+  tandem:
+    build: .
+    image: tandem:local
+    container_name: tandem
+    restart: unless-stopped
+    ports:
+      - "${TANDEM_PORT:-5180}:5180"
+    environment:
+      PORT: "5180"
+      TANDEM_HOST: "0.0.0.0"
+      TANDEM_DB: "/app/data/tandem.db"
+      TANDEM_BRAIN: "${TANDEM_BRAIN:-scripted}"
+      TANDEM_MODEL: "${TANDEM_MODEL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-}"
+      OMNIROUTE_API_KEY: "${OMNIROUTE_API_KEY:-}"
+    volumes:
+      - tandem-data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5180/api/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  tandem-data:
