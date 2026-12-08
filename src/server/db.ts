@@ -220,6 +220,41 @@ CREATE TABLE IF NOT EXISTS stripe_webhook_events (
   event_type TEXT NOT NULL,
   processed_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS paper_portfolios (
+  owner_id TEXT PRIMARY KEY,
+  cash_usd REAL NOT NULL,
+  starting_cash_usd REAL NOT NULL,
+  realized_pnl_usd REAL NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS paper_positions (
+  owner_id TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  quantity REAL NOT NULL,
+  avg_price_usd REAL NOT NULL,
+  mark_price_usd REAL NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, symbol)
+);
+
+CREATE TABLE IF NOT EXISTS paper_orders (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+  quantity REAL NOT NULL,
+  order_type TEXT NOT NULL CHECK (order_type IN ('market', 'limit')),
+  limit_price_usd REAL,
+  status TEXT NOT NULL CHECK (status IN ('filled', 'rejected')),
+  fill_price_usd REAL,
+  notional_usd REAL,
+  realized_pnl_usd REAL NOT NULL DEFAULT 0,
+  reason TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_paper_orders_owner ON paper_orders (owner_id, created_at DESC);
 `;
 
 export const IN_MEMORY = ':memory:';

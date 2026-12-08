@@ -7,6 +7,8 @@ import { authRoutes } from './authRoutes.ts';
 import { avatarRoutes } from './avatarsRoutes.ts';
 import { billingRoutes } from './billingRoutes.ts';
 import { brainRoutes } from './brainRoutes.ts';
+import { getVerticalPack } from './packs/catalog.ts';
+import { tradingRoutes } from './tradingRoutes.ts';
 import { channelRoutes } from './channelsRoutes.ts';
 import { conversationRoutes } from './conversations.ts';
 import { rateLimited } from './deps.ts';
@@ -63,6 +65,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
   app.route('/conversations', conversationRoutes(deps, limiters));
   if (deps.localBaseUrl) app.route('/brain', brainRoutes(deps.localBaseUrl));
+  app.route('/trading', tradingRoutes(deps.trading, getVerticalPack('trading-ops')?.defaultConfig ?? {}));
   if (deps.agents) app.route('/agents', agentRoutes(deps.agents));
   if (deps.memories) app.route('/memories', memoryRoutes(deps.memories));
   if (deps.skills) app.route('/skills', skillRoutes(deps.skills));

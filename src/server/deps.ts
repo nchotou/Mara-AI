@@ -5,6 +5,7 @@ import type { AvatarSidecarClient } from './avatars/sidecarClient.ts';
 import type { AvatarRepo } from './avatarsRepo.ts';
 import type { BillingRepo } from './billing/billingRepo.ts';
 import type { Brain } from './brain/types.ts';
+import type { TradingRepo } from './trading/tradingRepo.ts';
 import type { ChannelGateway } from './channels/channelGateway.ts';
 import type { ChannelRepo } from './channels/channelsRepo.ts';
 import { clientAddress, fail } from './http.ts';
@@ -52,6 +53,8 @@ export interface AppDeps {
   brain: Brain;
   logger: Logger;
   sessionMinutes: number;
+  /** Paper-trading portfolios and order log. */
+  trading: TradingRepo;
   /** Where a local runtime listens, so the console can list its installed models. */
   localBaseUrl?: string;
   /** Size of the shared hourly budget behind `limiters.allTurns`. */

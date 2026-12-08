@@ -29,6 +29,7 @@ import { createSkillRepo } from './skillsRepo.ts';
 import { createToolSystem } from './tools/executor.ts';
 import { createVoiceEngine } from './voice/voiceEngine.ts';
 import { createVoiceRepo } from './voice/voiceRepo.ts';
+import { createTradingRepo } from './trading/tradingRepo.ts';
 
 /** Process entry point: wires storage, the brain, the API, and the pages onto one port. */
 
@@ -110,6 +111,7 @@ async function main(): Promise<void> {
   const avatars = createAvatarRepo(db);
   const avatarSidecar = createAvatarSidecarClient(process.env.TANDEM_AVATAR_SIDECAR_URL);
   const voiceProfiles = createVoiceRepo(db);
+  const trading = createTradingRepo(db);
   const voiceEngine = createVoiceEngine({
     voiceboxUrl: process.env.TANDEM_VOICEBOX_URL,
     personaplexUrl: process.env.TANDEM_PERSONAPLEX_URL,
@@ -138,6 +140,7 @@ async function main(): Promise<void> {
     avatars,
     avatarSidecar,
     voiceProfiles,
+    trading,
     localBaseUrl: config.localBaseUrl,
     voiceEngine,
     channels,

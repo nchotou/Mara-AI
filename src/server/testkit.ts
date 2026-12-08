@@ -37,6 +37,8 @@ import type { ToolSystem } from './tools/executor.ts';
 import { createVoiceEngine } from './voice/voiceEngine.ts';
 import type { VoiceEngine } from './voice/voiceEngine.ts';
 import { createVoiceRepo } from './voice/voiceRepo.ts';
+import { createTradingRepo } from './trading/tradingRepo.ts';
+import type { TradingRepo } from './trading/tradingRepo.ts';
 import type { VoiceRepo } from './voice/voiceRepo.ts';
 import { createBrowserWorker } from './workers/browserWorker.ts';
 import { createOsBridge } from './workers/osBridge.ts';
@@ -83,6 +85,7 @@ export interface Harness {
   avatarSidecar: AvatarSidecarClient;
   voiceProfiles: VoiceRepo;
   voiceEngine: VoiceEngine;
+  trading: TradingRepo;
   channels: ChannelRepo;
   channelGateway: ChannelGateway;
   packs: PacksRepo;
@@ -101,6 +104,7 @@ export function createHarness(overrides: Partial<AppDeps> & { brain?: FakeBrain 
   const avatars = overrides.avatars ?? createAvatarRepo(db);
   const avatarSidecar = overrides.avatarSidecar ?? createAvatarSidecarClient(null);
   const voiceProfiles = overrides.voiceProfiles ?? createVoiceRepo(db);
+  const trading = overrides.trading ?? createTradingRepo(db);
   const voiceEngine = overrides.voiceEngine ?? createVoiceEngine({});
   const channels = overrides.channels ?? createChannelRepo(db);
   const packs = overrides.packs ?? createPacksRepo(db);
@@ -138,6 +142,7 @@ export function createHarness(overrides: Partial<AppDeps> & { brain?: FakeBrain 
     avatarSidecar,
     voiceProfiles,
     voiceEngine,
+    trading,
     channels,
     channelGateway,
     packs,
@@ -157,6 +162,7 @@ export function createHarness(overrides: Partial<AppDeps> & { brain?: FakeBrain 
     avatarSidecar,
     voiceProfiles,
     voiceEngine,
+    trading,
     channels,
     channelGateway,
     packs,
